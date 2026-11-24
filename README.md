@@ -1,2 +1,2 @@
-# Intel-Drones-CV
-Simulación de un enjambre autónomo de 3+ drones (MAVs) con visión computacional (YOLO + OpenVINO) y consenso descentralizado para búsqueda y rescate en Digital Twins.
+# Enjambre Autónomo de MAVs con Edge AI (Intel Challenge)
+Simulación de un sistema multiagente descentralizado donde un enjambre de al menos 3 drones patrulla un entorno 3D (Digital Twin) para localizar a una persona de interés a partir de una descripción textual. Integra navegación autónoma anticolisión, detección en el borde optimizada con YOLO y OpenVINO, y comunicación entre drones para validar hallazgos mediante consenso de enjambre.
