@@ -19,47 +19,67 @@ class VisionDetector:
             verbose=False
         )
 
-    def detect_target_person(self, frame_bgr: np.ndarray) -> dict | None:
+    def detect_candidates(self, frame_bgr: np.ndarray) -> list[dict]:
         prediction_results = self.openvino_model.predict(
             source=frame_bgr,
             imgsz=config.INFERENCE_IMAGE_SIZE,
             conf=config.CONFIDENCE_THRESHOLD,
-            classes=[0],  # Clase 0  = persona
+            classes=[0],  # Clase 0 en COCO = persona
             device=config.INFERENCE_DEVICE,
             verbose=False
         )
 
-        best_detection = None
-        highest_confidence = 0.0
+        detected_people = []
 
         for prediction in prediction_results:
             for detected_box in prediction.boxes:
                 confidence_score = float(detected_box.conf[0])
-                if confidence_score > highest_confidence:
-                    highest_confidence = confidence_score
-                    best_detection = {
-                        "confidence": round(confidence_score, 3),
-                        "bounding_box": list(map(int, detected_box.xyxy[0].tolist()))
-                    }
+                detected_people.append({
+                    "confidence": round(confidence_score, 3),
+                    "bounding_box": list(map(int, detected_box.xyxy[0].tolist()))
+                })
 
-        return best_detection
+        # Ordenar de mayor a menor confianza
+        detected_people.sort(key=lambda item: item["confidence"], reverse=True)
+        return detected_people
 
-
-# Bloque de prueba local con webcam (0) o video grabado sin necesitar Unity 
 
 if __name__ == "__main__":
-    
+    # Bloque de prueba local con webcam (0) o video grabado sin necesitar Unity
     local_detector = VisionDetector()
-    video_capture = cv2.VideoCapture(0) #reemplaza el 0 por el path del video a probar :p
+    video_capture = cv2.VideoCapture("videoplayback.mp4")
 
     while video_capture.isOpened():
         frame_read_ok, current_frame = video_capture.read()
         if not frame_read_ok:
             break
-        detection_output = local_detector.detect_target_person(current_frame)
-        print(detection_output)
+
+        detections = local_detector.detect_candidates(current_frame)
+        print(f"Personas detectadas ({len(detections)}):", detections)
+
+        for detection in detections:
+            box_left, box_top, box_right, box_bottom = detection["bounding_box"]
+            confidence_score = detection["confidence"]
+
+            cv2.rectangle(
+                current_frame,
+                (box_left, box_top),
+                (box_right, box_bottom),
+                (0, 255, 0),
+                2
+            )
+            cv2.putText(
+                current_frame,
+                f"Person {confidence_score:.2f}",
+                (box_left, max(box_top - 8, 15)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2
+            )
+
         cv2.imshow("Test Local VisionDetector", current_frame)
-        if cv2.waitKey(1) & 0xFF == 27:  # ESQ para salir de la simulacion local
+        if cv2.waitKey(1) & 0xFF == 27:  # Tecla ESC para salir
             break
 
     video_capture.release()

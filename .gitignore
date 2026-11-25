@@ -1,4 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+
 # Pesos y modelos exportados (generar localmente con export_openvino.py)
 *.pt
 *.onnx
 *_openvino_model/
+
+# Videos de prueba local
+*.mp4
