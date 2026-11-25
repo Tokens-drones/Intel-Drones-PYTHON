@@ -65,13 +65,18 @@ python vision_server.py
 
 El nodo expone la clase `VisionDetector` en `detector.py`:
 
-* **Entrada (`detect_target_person(frame_bgr)`):** Recibe un frame decodificado de OpenCV (`numpy.ndarray` en formato BGR).
-* **Salida:** Devuelve `None` si no hay detecciones por encima del umbral (`CONFIDENCE_THRESHOLD = 0.30`), o un diccionario con la detección de mayor confianza:
+* **Entrada (`detect_candidates(frame_bgr)`):** Recibe un frame decodificado de OpenCV (`numpy.ndarray` en formato BGR).
+* **Salida:** Devuelve una lista vacía (`[]`) si no hay detecciones por encima del umbral (`CONFIDENCE_THRESHOLD = 0.30`), o una lista de diccionarios ordenada de mayor a menor confianza:
   ```json
   {
-    "detection": {
-      "confidence": 0.842,
-      "bounding_box": [412, 195, 489, 340]
-    }
+    "detections": [
+      {
+        "confidence": 0.842,
+        "bounding_box": [412, 195, 489, 340]
+      },
+      {
+        "confidence": 0.615,
+        "bounding_box": [120, 210, 175, 310]
+      }
+    ]
   }
-  ```
