@@ -11,3 +11,4 @@ class ControlConfig:
     base_alt: float = 10.0      # m, altitud del dron 0
     alt_step: float = 4.0       # m, diferencia de altitud entre drones
     lane_spacing: float = 5.0   # m, separación entre pasadas del zigzag
+    sep_swirl: float = 0.6      # empuje lateral para evitar deadlock frontal

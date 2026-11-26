@@ -26,5 +26,5 @@ class SwarmController:
 
         c = self.cfg
         v = toward(drone.pos, drone.waypoints[drone.wp_i], c.speed)
-        v += separation_vector(drone, others, c.sep_radius) * c.speed * c.sep_weight
+        v += separation_vector(drone, others, c.sep_radius, c.sep_swirl) * c.speed * c.sep_weight
         return clamp(v, c.speed)
