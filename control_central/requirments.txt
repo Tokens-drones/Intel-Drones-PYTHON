@@ -1,0 +1,4 @@
+agentpy
+numpy
+matplotlib
+pytest
