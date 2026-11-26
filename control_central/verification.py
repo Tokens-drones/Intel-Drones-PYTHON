@@ -9,13 +9,18 @@ class VerificationPolicy:
         drone.mode = "SEARCH"
         drone.confirm_count = 0
         drone.verify_age = 0
+        drone.target_pos = None
+        drone.cooldown = self.cfg.discard_cooldown
 
     def update(self, drone, detection):
-        """Actualiza el modo del dron según la detección (o None si no vio nada)."""
         if drone.mode not in ("SEARCH", "VERIFY"):
-            return   # MANUAL y CONVERGE no se tocan
+            return
 
         c = self.cfg
+        if drone.cooldown > 0:          # anti-rebote tras descartar
+            drone.cooldown -= 1
+            detection = None
+
         conf = detection.confidence if detection else 0.0
 
         if conf >= c.high_conf:
