@@ -12,3 +12,7 @@ class ControlConfig:
     alt_step: float = 4.0       # m, diferencia de altitud entre drones
     lane_spacing: float = 5.0   # m, separación entre pasadas del zigzag
     sep_swirl: float = 0.6      # empuje lateral para evitar deadlock frontal
+    low_conf: float = 0.30          # piso del detector de Santiago
+    high_conf: float = 0.75         # confianza para confirmar (ajustar con pruebas)
+    confirm_frames: int = 2         # detecciones altas seguidas para confirmar
+    verify_max_frames: int = 30     # frames máximos en VERIFY antes de descartar

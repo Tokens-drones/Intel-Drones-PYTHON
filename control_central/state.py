@@ -10,3 +10,5 @@ class DroneState:
     mode: str = "SEARCH"    # SEARCH | VERIFY | CONVERGE | MANUAL
     waypoints: list = field(default_factory=list)
     wp_i: int = 0
+    confirm_count: int = 0
+    verify_age: int = 0
