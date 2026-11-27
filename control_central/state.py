@@ -12,6 +12,6 @@ class DroneState:
     waypoints: list = field(default_factory=list)
     wp_i: int = 0
     confirm_count: int = 0
-    verify_age: int = 0
-    cooldown: int = 0
+    verify_age: int = 0       # frames en posición dentro de VERIFY
+    verify_total: int = 0     # frames totales en VERIFY (incluye traslado)
     target_pos: Optional[np.ndarray] = None   # posición 3D estimada del objetivo

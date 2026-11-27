@@ -25,6 +25,9 @@ def main():
     t_all = next((k for k, m in enumerate(modes) if all(x == "CONVERGE" for x in m)), None)
     print(f"Distancia mínima entre drones: {min_dist:.2f} m")
     print(f"Modos finales: {modes[-1]}")
+    for kind in ("TARGET_CONFIRMED", "TARGET_REJECTED"):
+        sent = [m for m in model.bus.log if m.kind == kind]
+        print(f"Mensajes {kind}: {len(sent)} (enviados por drones {sorted({m.sender for m in sent})})")
     print("Todos convergieron en: " + (f"{t_all * model.cfg.dt:.1f} s" if t_all is not None else "nunca"))
 
     for i in range(n):

@@ -1,37 +1,49 @@
 import agentpy as ap
 import numpy as np
 
-from config import ControlConfig
+from control_config import ControlConfig
 from state import DroneState
 from coverage import plan_coverage
+from controller import SwarmController
+from verification import VerificationPolicy
 from fake_vision import FakeVision, FakeTarget
-from swarm_runner import SwarmRunner
-
-
-class DroneAgent(ap.Agent):
-    def setup(self):
-        self.state = None
+from messages import MessageBus
+from drone_agent import DroneAgent
+from sim_physics import integrate
 
 
 class SwarmModel(ap.Model):
-    def setup(self):
-        self.cfg = ControlConfig()
-        self.agents = ap.AgentList(self, self.p.n_drones, DroneAgent)
-        self.history, self.mode_history = [], []
-
+    def build_vision(self):
+        """Visión simulada a partir de los parámetros. Con el nodo real se sustituye."""
         targets = [FakeTarget(np.array(t["pos"], dtype=float), t.get("max_conf", 0.95))
                    for t in self.p.get("targets", [])]
-        vision = FakeVision(targets) if targets else None
-        self.runner = SwarmRunner(self.cfg, vision)
+        return FakeVision(targets) if targets else None
 
+    def setup(self):
+        self.cfg = ControlConfig()
+        self.controller = SwarmController(self.cfg)
+        self.policy = VerificationPolicy(self.cfg)
+        self.bus = MessageBus()
+        self.vision = self.build_vision()
+        self.history, self.mode_history = [], []
+
+        self.agents = ap.AgentList(self, self.p.n_drones, DroneAgent)
         plans = plan_coverage(self.p.n_drones, self.p.width, self.p.depth, self.cfg)
+        manual = set(self.p.get("manual_ids", []))
         for i, agent in enumerate(self.agents):
             start = plans[i][0].copy()
             start[2] = 0.0
-            agent.state = DroneState(id=i, pos=start, waypoints=plans[i])
+            agent.state = DroneState(id=i, pos=start, waypoints=plans[i],
+                                     mode="MANUAL" if i in manual else "SEARCH")
 
     def step(self):
+        self.bus.deliver([a.state.id for a in self.agents])   # llegan los mensajes del tick anterior
+        self.agents.perceive()
+        self.agents.decide_mode()
+        self.agents.decide_motion()
+        self.agents.act()
+
         states = [a.state for a in self.agents]
-        self.runner.tick(states)
+        integrate(states, self.cfg.dt)           # SOLO simulación offline
         self.history.append(np.array([s.pos for s in states]))
         self.mode_history.append([s.mode for s in states])

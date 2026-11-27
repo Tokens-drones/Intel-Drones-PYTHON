@@ -1,12 +1,26 @@
-def share_confirmed_target(states):
-    """Si algún dron confirmó el objetivo, los demás (no MANUAL) convergen a él."""
-    confirmed = [s for s in states if s.mode == "CONVERGE" and s.target_pos is not None]
-    if not confirmed:
+import numpy as np
+from messages import TARGET_CONFIRMED, TARGET_REJECTED
+
+
+def _reset_verification(state):
+    state.confirm_count = 0
+    state.verify_age = 0
+    state.verify_total = 0
+
+
+def apply_message(state, zones, msg):
+    """Cómo reacciona un dron a un mensaje de otro. Modifica su estado y su memoria local."""
+    if msg.sender == state.id:
         return
-    target = confirmed[0].target_pos
-    for s in states:
-        if s.mode in ("SEARCH", "VERIFY"):
-            s.mode = "CONVERGE"
-            s.target_pos = target.copy()
-            s.confirm_count = 0
-            s.verify_age = 0
+
+    if msg.kind == TARGET_REJECTED:
+        zones.add(msg.pos)                   # aprende que ahí no hay nada
+        if state.mode == "VERIFY" and state.target_pos is not None and zones.contains(state.target_pos):
+            state.mode = "SEARCH"            # estaba verificando lo mismo: lo abandona
+            state.target_pos = None
+            _reset_verification(state)
+
+    elif msg.kind == TARGET_CONFIRMED and state.mode in ("SEARCH", "VERIFY"):
+        state.mode = "CONVERGE"              # un compañero lo confirmó: voy hacia allá
+        state.target_pos = np.array(msg.pos, dtype=float)
+        _reset_verification(state)

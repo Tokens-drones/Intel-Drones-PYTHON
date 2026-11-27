@@ -1,5 +1,5 @@
 import numpy as np
-from config import ControlConfig
+from control_config import ControlConfig
 from separation import separation_vector
 from navigation import toward, clamp, reached
 from goals import goal_for
@@ -28,6 +28,11 @@ class SwarmController:
         hovering = goal is None or (
             drone.mode != "SEARCH" and reached(drone.pos, goal, c.wp_tol)
         )
-        v = np.zeros(3) if hovering else toward(drone.pos, goal, c.speed)
+        if hovering:
+            v = np.zeros(3)
+        else:
+            # frena al acercarse a puntos finales; en SEARCH no, para no frenar en cada waypoint
+            slow = c.slow_radius if drone.mode != "SEARCH" else 0.0
+            v = toward(drone.pos, goal, c.speed, slow)
         v = v + separation_vector(drone, others, c.sep_radius, c.sep_swirl) * c.speed * c.sep_weight
         return clamp(v, c.speed)

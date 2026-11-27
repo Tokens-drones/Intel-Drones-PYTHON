@@ -8,6 +8,7 @@ class ControlConfig:
     sep_weight: float = 1.5     # peso de la separación frente a ir al waypoint
     sep_swirl: float = 0.6      # empuje lateral para evitar deadlock frontal
     wp_tol: float = 1.0         # m, radio para considerar waypoint alcanzado
+    slow_radius: float = 4.0    # m, desde aquí el dron frena al acercarse a VERIFY/CONVERGE
     dt: float = 0.1             # s por tick (solo simulación offline)
     base_alt: float = 10.0      # m, altitud del dron 0
     alt_step: float = 4.0       # m, diferencia de altitud entre drones
@@ -17,10 +18,12 @@ class ControlConfig:
     low_conf: float = 0.30          # piso del detector de Santiago
     high_conf: float = 0.75         # confianza para confirmar (ajustar con pruebas)
     confirm_frames: int = 2         # detecciones altas seguidas para confirmar
-    verify_max_frames: int = 80     # frames máximos en VERIFY antes de descartar
-    discard_cooldown: int = 50      # frames que se ignora todo tras descartar
+    verify_station_frames: int = 30 # frames EN POSICIÓN sin confirmar antes de descartar
+    verify_total_frames: int = 250  # tope de frames en VERIFY (incluye el traslado)
+    station_radius: float = 2.0     # m, distancia al punto de verificación para "estar en posición"
+    reject_radius: float = 8.0      # m, radio alrededor de un objetivo descartado que se ignora
 
     # movimiento en VERIFY y CONVERGE
     verify_height: float = 5.0      # m sobre el objetivo al verificar (+1 m por id)
-    converge_radius: float = 5.0    # m, radio del círculo de espera alrededor del objetivo
+    converge_radius: float = 5.0    # m, radio mínimo del círculo de espera (crece con más drones)
     converge_height: float = 6.0    # m sobre el objetivo al converger
