@@ -32,6 +32,7 @@ state │    │ command            │   HUB   │      detections     │
 | Métricas: latencia de visión (promedio y p95), frames descartados, timeouts | Implementado |
 | Cliente Python reutilizable (`client.py`) | Implementado y probado |
 | Simuladores: Unity, visión y control falsos (`sim/`) | Implementado y probado |
+| Monitor web en vivo (`monitor.html`): mapa, detecciones, latencia, enviar misión | Implementado; probado a mano en el navegador |
 | Nodo de visión conectado al hub (`vision_node.py`) | Implementado; probado solo con el detector falso |
 | Pruebas automáticas (64) | Implementado |
 | Cliente C# para Unity | **Pendiente** |
@@ -60,6 +61,22 @@ python -m sim.fake_unity --drones 3 --fps 5 --manual 2
 ```
 
 Si Unity corre en otra computadora, se conecta a `ws://<IP de la máquina del hub>:8766`.
+
+### Ver el hub funcionando (monitor web)
+
+Con el hub corriendo, en otra terminal desde `websocket/`:
+
+```bash
+python -m http.server 8000
+```
+
+y abre <http://localhost:8000/monitor.html>. La página se conecta como `monitor` y muestra
+en vivo: la vista superior con los drones y su rastro (el cuadro amarillo marca los que
+están en `manual`), el último comando de velocidad, las cajas de la última detección de
+cada dron, los contadores del hub, la gráfica de latencia de visión y la lista de
+detecciones con la pose de la cámara. Desde ahí también se puede **enviar la misión**.
+Para otro hub: `monitor.html?url=ws://192.168.1.20:8766`. Los frames no se ven en el
+monitor porque solo van a visión.
 
 ## Protocolo
 
@@ -200,6 +217,7 @@ websocket/
 ├── client.py         # HubClient: cliente Python (visión, control, simuladores)
 ├── vision_node.py    # Nodo de visión real: frames -> VisionDetector -> detections
 ├── demo.py           # Hub + simuladores en un solo comando, imprime métricas
+├── monitor.html      # Monitor web en vivo (se conecta como "monitor")
 ├── sim/
 │   ├── fake_unity.py    # Manda estado y frames, aplica comandos, mide latencia
 │   ├── fake_vision.py   # Detector falso con la misma interfaz que nodo_vision

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor del hub · Enjambre de drones</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161b22; --line: #2a313c; --text: #e6edf3; --muted: #8b949e;
+    --ok: #3fb950; --warn: #d29922; --bad: #f85149; --accent: #58a6ff;
+    --d0: #58a6ff; --d1: #f0883e; --d2: #bc8cff; --d3: #3fb950; --d4: #ff7b72;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line);
+           flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); display: inline-block; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  input, button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+                  border-radius: 6px; padding: 5px 9px; }
+  button { cursor: pointer; } button:hover { border-color: var(--accent); }
+  #url { width: 220px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 12px; padding: 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+              margin: 0 0 10px; font-weight: 600; display: flex; justify-content: space-between; }
+  #map { width: 100%; height: 420px; display: block; border-radius: 6px; background: #0b0e13; }
+  .drones { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 12px; }
+  .drone { border: 1px solid var(--line); border-radius: 8px; padding: 10px; border-left-width: 4px; }
+  .drone .name { font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }
+  .tag.auto { color: var(--ok); } .tag.manual { color: var(--warn); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin-top: 6px; font-size: 12px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .num { font-variant-numeric: tabular-nums; }
+  canvas.cam { width: 100%; aspect-ratio: 4/3; background: #0b0e13; border-radius: 4px; margin-top: 8px; display: block; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat small { color: var(--muted); font-size: 11px; }
+  #rtt { width: 100%; height: 90px; display: block; margin-top: 8px; }
+  #feed { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: 12px; }
+  #feed li { padding: 4px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
+  #feed .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .conf-hi { color: var(--ok); } .conf-mid { color: var(--warn); } .conf-lo { color: var(--muted); }
+  .rates { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .rates b { color: var(--text); font-variant-numeric: tabular-nums; }
+  #mission { color: var(--accent); }
+  .right { display: grid; gap: 12px; align-content: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Monitor del hub</h1>
+  <span class="dot" id="dot"></span><span id="status">desconectado</span>
+  <input id="url" value="ws://localhost:8766" aria-label="URL del hub">
+  <button id="connect">Conectar</button>
+  <span style="flex:1"></span>
+  <input id="missionText" placeholder="Misión (ej. Persona con chaqueta naranja, cuadrante Norte)" style="width:340px">
+  <button id="sendMission">Enviar misión</button>
+</header>
+
+<main>
+  <section class="panel">
+    <h2><span>Vista superior (X–Z) · Y = altura</span><span id="mission"></span></h2>
+    <canvas id="map"></canvas>
+    <div class="drones" id="drones"></div>
+  </section>
+
+  <div class="right">
+    <section class="panel">
+      <h2><span>Hub</span><span id="statsAge">sin stats</span></h2>
+      <div class="grid2">
+        <div class="stat"><small>Frames recibidos / a visión</small><b id="sFrames">–</b></div>
+        <div class="stat"><small>Descartados / expirados</small><b id="sDropped">–</b></div>
+        <div class="stat"><small>Latencia visión prom. / p95</small><b id="sRtt">–</b></div>
+        <div class="stat"><small>Errores · clientes lentos</small><b id="sErrors">–</b></div>
+      </div>
+      <div class="rates" style="margin-top:10px" id="clients"></div>
+      <canvas id="rtt"></canvas>
+    </section>
+
+    <section class="panel">
+      <h2><span>Mensajes por segundo</span></h2>
+      <div class="rates" id="rates"></div>
+    </section>
+
+    <section class="panel">
+      <h2><span>Detecciones</span><span id="detCount">0</span></h2>
+      <ul id="feed"></ul>
+    </section>
+  </div>
+</main>
+
+<script>
+// Se conecta al hub como "monitor": recibe state, detections, command, mission y stats.
+const COLORS = ["--d0", "--d1", "--d2", "--d3", "--d4"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const color = id => COLORS[id % COLORS.length];
+const $ = id => document.getElementById(id);
+
+let ws = null;
+const drones = {};          // id -> {pos, vel, mode, cmd, trail:[], lastDet, detCount, lastDetAt}
+const counts = {};          // tipo -> mensajes en la ventana actual
+const rttSeries = [];       // latencias de visión (ms) por detección
+let lastStatsAt = 0, totalDets = 0;
+
+function connect() {
+  if (ws) ws.close();
+  const url = $("url").value.trim();
+  ws = new WebSocket(url);
+  setStatus(false, "conectando…");
+  ws.onopen = () => ws.send(JSON.stringify({ type: "hello", role: "monitor", name: "monitor-web", version: 1 }));
+  ws.onclose = () => { setStatus(false, "desconectado"); setTimeout(() => { if (ws && ws.readyState === 3) connect(); }, 2000); };
+  ws.onerror = () => setStatus(false, "error de conexión");
+  ws.onmessage = ev => {
+    if (typeof ev.data !== "string") return;
+    let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+    counts[msg.type] = (counts[msg.type] || 0) + 1;
+    handle(msg);
+  };
+}
+
+function setStatus(on, text) { $("dot").classList.toggle("on", on); $("status").textContent = text; }
+
+function drone(id) {
+  return drones[id] ??= { pos: [0, 0, 0], vel: [0, 0, 0], mode: "auto", cmd: null, trail: [], lastDet: null,
+                          detCount: 0, lastDetAt: 0 };
+}
+
+function handle(msg) {
+  switch (msg.type) {
+    case "welcome": setStatus(true, `conectado (cliente ${msg.client_id})`); break;
+    case "error": console.warn("hub:", msg.reason); break;
+    case "mission": $("mission").textContent = "Misión: " + msg.description; break;
+    case "state":
+      for (const d of msg.drones) {
+        const s = drone(d.id);
+        s.pos = d.pos; s.vel = d.vel || s.vel; s.mode = d.mode || "auto";
+        s.trail.push([d.pos[0], d.pos[2]]); if (s.trail.length > 150) s.trail.shift();
+      }
+      break;
+    case "command":
+      for (const c of msg.drones) drone(c.id).cmd = c.velocity;
+      break;
+    case "detections": {
+      const s = drone(msg.drone_id);
+      if (typeof msg.vision_rtt_ms === "number") { rttSeries.push(msg.vision_rtt_ms); if (rttSeries.length > 120) rttSeries.shift(); }
+      s.lastFrame = msg;
+      if (msg.detections.length) {
+        const best = msg.detections.reduce((a, b) => (b.confidence > a.confidence ? b : a));
+        s.lastDet = best; s.detCount++; s.lastDetAt = performance.now(); totalDets++;
+        addFeed(msg.drone_id, best, msg);
+      }
+      break;
+    }
+    case "stats": showStats(msg); break;
+  }
+}
+
+function confClass(c) { return c >= 0.75 ? "conf-hi" : c >= 0.30 ? "conf-mid" : "conf-lo"; }
+
+function addFeed(id, det, msg) {
+  const li = document.createElement("li");
+  const t = new Date().toLocaleTimeString("es-MX", { hour12: false });
+  const pose = msg.frame && msg.frame.cam_pos ? ` · cámara (${msg.frame.cam_pos.map(v => v.toFixed(1)).join(", ")})` : " · sin pose";
+  li.innerHTML = `<span class="t">${t}</span><span style="color:${color(id)}">MAV ${id}</span>` +
+    `<span class="${confClass(det.confidence)} num">${det.class || "person"} ${det.confidence.toFixed(2)}</span>` +
+    `<span class="t">frame ${msg.frame_id}${pose}</span>`;
+  const feed = $("feed"); feed.prepend(li);
+  while (feed.children.length > 60) feed.lastChild.remove();
+  $("detCount").textContent = totalDets;
+}
+
+function showStats(s) {
+  lastStatsAt = performance.now();
+  $("sFrames").textContent = `${s.frames_in} / ${s.frames_to_vision}`;
+  $("sDropped").textContent = `${s.frames_dropped} / ${s.frames_expired ?? 0}`;
+  $("sRtt").textContent = s.vision_rtt_ms_avg != null ? `${s.vision_rtt_ms_avg} / ${s.vision_rtt_ms_p95} ms` : "–";
+  $("sErrors").textContent = `${s.errors} · ${s.skipped_slow_client ?? 0}`;
+  $("sErrors").style.color = s.errors ? "var(--bad)" : "";
+  $("clients").innerHTML = "<span>Clientes:</span>" + Object.entries(s.clients || {}).map(([r, n]) => `<span>${r} <b>${n}</b></span>`).join("");
+}
+
+// ---------------------------------------------------------------- dibujo
+
+function fitCanvas(c) {
+  const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(r.width * dpr) || c.height !== Math.round(r.height * dpr)) {
+    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+  }
+  const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [ctx, r.width, r.height];
+}
+
+function drawMap() {
+  const [ctx, W, H] = fitCanvas($("map"));
+  ctx.clearRect(0, 0, W, H);
+  const pts = Object.values(drones).flatMap(d => d.trail);
+  if (!pts.length) {
+    ctx.fillStyle = "#8b949e"; ctx.font = "14px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Esperando mensajes \"state\" de Unity…", W / 2, H / 2); return;
+  }
+  let [minX, maxX, minZ, maxZ] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [x, z] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+  const pad = 5, span = Math.max(maxX - minX, maxZ - minZ, 10) + 2 * pad;
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2, scale = Math.min(W, H) / span;
+  const toPx = (x, z) => [W / 2 + (x - cx) * scale, H / 2 - (z - cz) * scale];   // Z hacia arriba = norte
+
+  // cuadrícula cada 5 m
+  ctx.strokeStyle = "#1c222b"; ctx.lineWidth = 1;
+  const step = 5, x0 = Math.floor((cx - span) / step) * step, z0 = Math.floor((cz - span) / step) * step;
+  for (let x = x0; x < cx + span; x += step) { const [px] = toPx(x, 0); ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke(); }
+  for (let z = z0; z < cz + span; z += step) { const [, pz] = toPx(0, z); ctx.beginPath(); ctx.moveTo(0, pz); ctx.lineTo(W, pz); ctx.stroke(); }
+  ctx.fillStyle = "#8b949e"; ctx.font = "11px sans-serif"; ctx.textAlign = "left"; ctx.fillText("N ↑   cuadrícula 5 m", 8, 16);
+
+  for (const [id, d] of Object.entries(drones)) {
+    const c = color(+id);
+    ctx.strokeStyle = c; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath();
+    d.trail.forEach(([x, z], i) => { const [px, pz] = toPx(x, z); i ? ctx.lineTo(px, pz) : ctx.moveTo(px, pz); });
+    ctx.stroke(); ctx.globalAlpha = 1;
+
+    const [px, pz] = toPx(d.pos[0], d.pos[2]);
+    if (d.cmd && d.mode !== "manual") {                       // flecha del último comando
+      ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, pz);
+      ctx.lineTo(px + d.cmd[0] * scale, pz - d.cmd[2] * scale); ctx.stroke();
+    }
+    const recent = performance.now() - d.lastDetAt < 600;
+    if (recent) { ctx.strokeStyle = "#3fb950"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, pz, 15, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, pz, 8, 0, 7); ctx.fill();
+    if (d.mode === "manual") { ctx.strokeStyle = "#d29922"; ctx.lineWidth = 2; ctx.strokeRect(px - 11, pz - 11, 22, 22); }
+    ctx.fillStyle = "#e6edf3"; ctx.font = "12px sans-serif"; ctx.textAlign = "left";
+    ctx.fillText(`MAV ${id} · y=${d.pos[1].toFixed(1)} m`, px + 14, pz - 10);
+  }
+}
+
+function renderCards() {
+  const box = $("drones");
+  for (const [id, d] of Object.entries(drones)) {
+    let el = document.getElementById("drone-" + id);
+    if (!el) {
+      el = document.createElement("div"); el.className = "drone"; el.id = "drone-" + id;
+      el.style.borderLeftColor = color(+id);
+      el.innerHTML = `<div class="name">MAV ${id}<span class="tag"></span></div>
+        <div class="kv"><span>pos</span><span class="num p"></span><span>comando</span><span class="num c"></span>
+        <span>detecciones</span><span class="num n"></span><span>última</span><span class="num l"></span></div>
+        <canvas class="cam"></canvas>`;
+      box.appendChild(el);
+    }
+    const tag = el.querySelector(".tag"); tag.textContent = d.mode; tag.className = "tag " + d.mode;
+    el.querySelector(".p").textContent = d.pos.map(v => v.toFixed(1)).join(", ");
+    el.querySelector(".c").textContent = d.mode === "manual" ? "joystick" : d.cmd ? d.cmd.map(v => v.toFixed(1)).join(", ") : "–";
+    el.querySelector(".n").textContent = d.detCount;
+    const l = el.querySelector(".l");
+    l.textContent = d.lastDet ? d.lastDet.confidence.toFixed(2) : "–"; l.className = "num l " + (d.lastDet ? confClass(d.lastDet.confidence) : "");
+    drawCam(el.querySelector("canvas"), d);
+  }
+}
+
+function drawCam(c, d) {
+  // Sin la imagen (los frames solo van a visión): solo las cajas del último frame procesado
+  const [ctx, W, H] = fitCanvas(c);
+  ctx.clearRect(0, 0, W, H);
+  const f = d.lastFrame;
+  ctx.fillStyle = "#8b949e"; ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+  if (!f) { ctx.fillText("sin frames procesados", 8, 16); return; }
+  const [iw, ih] = f.image_size || [640, 480];
+  ctx.fillText(`frame ${f.frame_id} · ${f.detections.length} caja(s)`, 8, 16);
+  for (const det of f.detections) {
+    const [x1, y1, x2, y2] = det.bounding_box;
+    ctx.strokeStyle = det.confidence >= 0.75 ? "#3fb950" : "#d29922"; ctx.lineWidth = 2;
+    ctx.strokeRect(x1 / iw * W, y1 / ih * H, (x2 - x1) / iw * W, (y2 - y1) / ih * H);
+    ctx.fillStyle = ctx.strokeStyle; ctx.fillText(det.confidence.toFixed(2), x1 / iw * W + 2, y1 / ih * H - 3);
+  }
+}
+
+function drawRtt() {
+  const [ctx, W, H] = fitCanvas($("rtt"));
+  ctx.clearRect(0, 0, W, H);
+  if (rttSeries.length < 2) return;
+  const max = Math.max(...rttSeries, 1) * 1.15;
+  ctx.strokeStyle = "#2a313c"; ctx.beginPath(); ctx.moveTo(0, H - 0.5); ctx.lineTo(W, H - 0.5); ctx.stroke();
+  ctx.strokeStyle = "#58a6ff"; ctx.lineWidth = 1.5; ctx.beginPath();
+  rttSeries.forEach((v, i) => { const x = i / (rttSeries.length - 1) * W, y = H - v / max * (H - 14); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.stroke();
+  ctx.fillStyle = "#8b949e"; ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText(`latencia de visión por frame (ms) · última ${rttSeries.at(-1).toFixed(1)} · máx ${(max / 1.15).toFixed(1)}`, 4, 11);
+}
+
+function tick() { drawMap(); renderCards(); drawRtt(); requestAnimationFrame(tick); }
+
+setInterval(() => {   // mensajes por segundo y edad de los stats
+  $("rates").innerHTML = ["state", "detections", "command", "stats"].map(t => `<span>${t} <b>${counts[t] || 0}</b>/s</span>`).join("");
+  for (const k in counts) counts[k] = 0;
+  $("statsAge").textContent = lastStatsAt ? `hace ${((performance.now() - lastStatsAt) / 1000).toFixed(0)} s` : "sin stats";
+}, 1000);
+
+$("connect").onclick = connect;
+$("sendMission").onclick = () => {
+  const text = $("missionText").value.trim();
+  if (ws && ws.readyState === 1 && text) {
+    ws.send(JSON.stringify({ type: "mission", description: text, ts: Date.now() }));
+    $("mission").textContent = "Misión: " + text;
+  }
+};
+const qs = new URLSearchParams(location.search).get("url");
+if (qs) $("url").value = qs;
+connect();
+tick();
+</script>
+</body>
+</html>
