@@ -1,0 +1,5 @@
+websockets>=13.0
+numpy>=1.26.0
+pytest>=8.0
+# Opcional: el Unity falso dibuja frames JPEG reales y vision_node.py los decodifica
+opencv-python>=4.10.0

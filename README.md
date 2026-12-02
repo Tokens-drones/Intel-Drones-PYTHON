@@ -15,6 +15,7 @@ Intel-Drones-CV/
 │   ├── export_openvino.py      # Script único para exportar y cuantizar el modelo
 │   ├── requirements.txt        # Dependencias de Python para el nodo de visión
 │   └── vision_server.py        # Cliente WebSocket base para conectar con el servidor central
+├── websocket/                  # Hub WebSocket: protocolo, servidor, clientes y simuladores (ver websocket/README.md)
 ├── .gitignore                  # Excluye pesos pesados (*.pt, *_openvino_model/)
 └── README.md
 ```
