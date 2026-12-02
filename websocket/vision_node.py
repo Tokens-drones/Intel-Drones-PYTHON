@@ -1,0 +1,93 @@
+"""Nodo de visión conectado al hub: recibe frames, corre el detector y manda detecciones.
+
+Con el detector real (YOLO + OpenVINO de nodo_vision/):
+    python vision_node.py --url ws://localhost:8766
+
+El detector solo necesita un método `detect_candidates(frame_bgr) -> list[dict]` con
+"confidence" y "bounding_box", que es la interfaz de nodo_vision/detector.py.
+sim/fake_vision.py usa este mismo loop con un detector falso.
+"""
+import argparse
+import asyncio
+import logging
+import sys
+import time
+from pathlib import Path
+
+from websockets.exceptions import ConnectionClosed
+
+import protocol as P
+from client import HubClient
+
+log = logging.getLogger("vision")
+
+try:
+    import cv2
+    import numpy as np
+except ImportError:          # el detector falso no necesita decodificar la imagen
+    cv2 = None
+
+
+def decode_jpeg(image_bytes):
+    if cv2 is None:
+        return None
+    return cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+
+
+async def run(detector, url, name="vision", stop=None):
+    """Loop principal. `stop` (asyncio.Event) permite detenerlo desde demo.py o tests."""
+    async with HubClient(P.VISION, url, name=name) as hub:
+        log.info("conectado como %s (id %s)", name, hub.client_id)
+        while stop is None or not stop.is_set():
+            try:
+                msg = await hub.recv(timeout=0.5)
+            except asyncio.TimeoutError:
+                continue
+            except ConnectionClosed:
+                log.warning("el hub cerró la conexión")
+                break
+            except P.ProtocolError as e:
+                log.warning("mensaje inválido del hub: %s", e)
+                continue
+            if msg["type"] != P.FRAME:
+                continue
+
+            frame = decode_jpeg(msg["image"])
+            if frame is None and cv2 is not None:
+                log.warning("frame %s del dron %s no se pudo decodificar",
+                            msg["frame_id"], msg["drone_id"])
+                dets = []
+                t_ms = 0.0
+            else:
+                t0 = time.perf_counter()
+                dets = await asyncio.to_thread(detector.detect_candidates, frame)
+                t_ms = (time.perf_counter() - t0) * 1000.0
+                for d in dets:
+                    d.setdefault("class", "person")
+
+            size = (msg.get("width"), msg.get("height")) if "width" in msg else None
+            await hub.send(P.detections(msg["drone_id"], msg["frame_id"], dets,
+                                        image_size=size, inference_ms=t_ms))
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Nodo de visión (YOLO + OpenVINO) conectado al hub")
+    ap.add_argument("--url", default=f"ws://localhost:{P.DEFAULT_PORT}")
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+
+    vision_dir = Path(__file__).resolve().parent.parent / "nodo_vision"
+    sys.path.insert(0, str(vision_dir))
+    from detector import VisionDetector          # noqa: E402  (vive en nodo_vision/)
+
+    # El detector carga el modelo con rutas relativas a nodo_vision/
+    import os
+    os.chdir(vision_dir)
+    asyncio.run(run(VisionDetector(), args.url))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
