@@ -52,7 +52,6 @@ class FakeUnity:
         self.t = 0.0
         self.latencies_ms = []       # captura del frame -> detección de vuelta en Unity
         self.received = {"detections": 0, "command": 0, "mission": 0}
-        self.last_command_tick = -1
 
     # ---------------------------------------------------------- tareas
 
@@ -104,12 +103,9 @@ class FakeUnity:
                 log.info("misión recibida: %s", msg["description"])
 
     def apply_command(self, msg):
-        # Comandos fuera de orden (tick viejo) se ignoran
-        tick = msg.get("tick")
-        if tick is not None:
-            if tick <= self.last_command_tick:
-                return
-            self.last_command_tick = tick
+        # Los comandos llegan en orden (una sola conexión TCP con el hub), así que se
+        # aplica siempre el último. No se filtra por "tick": si control se reinicia,
+        # su tick vuelve a 1 y sus órdenes deben seguir aplicándose.
         by_id = {d["id"]: d for d in self.drones}
         for c in msg["drones"]:
             d = by_id.get(c["id"])
