@@ -223,3 +223,123 @@ def test_client_raises_if_hub_rejects_hello():
             with pytest.raises((HubError, P.ProtocolError)):
                 await client.connect()
     run(scenario())
+
+
+# ---------------------------------------------------------------- regresiones de la revisión
+
+def test_wrong_field_types_get_error_and_keep_connection_open():
+    import json
+    import struct
+
+    async def scenario():
+        async with running_hub() as (hub, url):
+            unity = await connect("unity", url)
+            control = await connect("control", url)
+            raw = json.dumps({"type": "frame", "drone_id": [1], "frame_id": 1}).encode()
+            await unity._ws.send(struct.pack(">I", len(raw)) + raw + b"jpeg")
+            assert (await unity.recv(timeout=2))["type"] == "error"
+            await unity._ws.send('{"type":"state","t":0,"drones":[{"id":0,"pos":[0,0,0],"mode":["auto"]}]}')
+            assert (await unity.recv(timeout=2))["type"] == "error"
+            await unity.send(STATE)                   # la conexión sigue viva
+            assert (await control.recv(timeout=2))["type"] == "state"
+            assert hub.stats.errors == 2
+    run(scenario())
+
+
+def test_internal_error_does_not_close_connection():
+    async def scenario():
+        async with running_hub() as (hub, url):
+            unity = await connect("unity", url)
+            control = await connect("control", url)
+            original = hub._on_frame
+
+            def broken(client, raw):
+                hub._on_frame = original
+                raise RuntimeError("bug simulado")
+            hub._on_frame = broken
+            await unity.send_frame(*frame(0, 1))
+            assert (await unity.recv(timeout=2))["type"] == "error"
+            await unity.send(STATE)
+            assert (await control.recv(timeout=2))["type"] == "state"
+    run(scenario())
+
+
+def test_client_that_drops_during_welcome_is_not_registered():
+    from websockets.exceptions import ConnectionClosed
+
+    from server import Hub
+
+    class DropsOnSend:
+        async def recv(self):
+            return P.encode_json(P.hello("vision"))
+
+        async def send(self, _):
+            raise ConnectionClosed(None, None)
+
+    async def scenario():
+        hub = Hub()
+        assert await hub._handshake(DropsOnSend()) is None
+        assert hub.clients == {}
+    run(scenario())
+
+
+def test_welcome_is_always_the_first_message_while_state_floods():
+    async def scenario():
+        async with running_hub() as (_, url):
+            unity = await connect("unity", url)
+            stop = asyncio.Event()
+
+            async def flood():
+                while not stop.is_set():
+                    await unity.send(STATE)
+                    await asyncio.sleep(0)
+            task = asyncio.create_task(flood())
+            try:
+                for _ in range(20):
+                    c = await connect("control", url)     # HubError si llega state antes
+                    await c.close()
+            finally:
+                stop.set()
+                await task
+    run(scenario())
+
+
+def test_late_reply_does_not_free_vision_busy_with_newer_frame():
+    async def scenario():
+        async with running_hub(vision_timeout=0.2) as (hub, url):
+            unity = await connect("unity", url)
+            vision = await connect("vision", url)
+            control = await connect("control", url)
+            await unity.send_frame(*frame(0, 1))
+            await vision.recv(timeout=2)
+            await asyncio.sleep(0.3)                  # el frame 1 expira en visión
+            await unity.send_frame(*frame(0, 2))
+            assert (await vision.recv(timeout=2))["frame_id"] == 2
+            await unity.send_frame(*frame(0, 3))
+
+            await vision.send(P.detections(0, 1, []))  # respuesta tardía al frame 1
+            late = await control.recv(timeout=2)
+            assert late["frame_id"] == 1 and late["frame"]["frame_id"] == 1   # pose del frame 1
+            assert "vision_rtt_ms" not in late
+            assert await nothing_arrives(vision)      # sigue ocupado con el 2
+
+            await vision.send(P.detections(0, 2, []))
+            ok = await control.recv(timeout=2)
+            assert ok["frame_id"] == 2 and ok["frame"]["frame_id"] == 2
+            assert (await vision.recv(timeout=2))["frame_id"] == 3
+            assert hub.stats.stale_detections == 1
+    run(scenario())
+
+
+def test_frames_older_than_max_age_are_not_sent_to_vision():
+    async def scenario():
+        async with running_hub(max_frame_age=0.2) as (hub, url):
+            unity = await connect("unity", url)
+            await unity.send_frame(*frame(0, 1))      # nadie de visión conectado
+            await asyncio.sleep(0.3)
+            vision = await connect("vision", url)
+            assert await nothing_arrives(vision)
+            assert hub.stats.frames_expired == 1
+            await unity.send_frame(*frame(0, 2))
+            assert (await vision.recv(timeout=2))["frame_id"] == 2
+    run(scenario())

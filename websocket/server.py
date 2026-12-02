@@ -12,7 +12,8 @@ según su tipo:
 Frames: el hub guarda **solo el frame más reciente de cada dron**. Si visión va lenta,
 los frames viejos se descartan en lugar de hacer fila; así la latencia no crece. Cada
 cliente de visión tiene como máximo un frame "en vuelo": recibe el siguiente cuando
-responde con sus detecciones (o cuando pasa `vision_timeout` sin respuesta). Con varios
+responde con sus detecciones (o cuando pasa `vision_timeout` sin respuesta). Un frame
+que espera más de `max_frame_age` se descarta (su pose de cámara ya no sirve). Con varios
 clientes de visión conectados, los frames se reparten entre los que estén libres.
 
 Uso:
@@ -55,6 +56,9 @@ class Client:
     role: str
     name: str
     ws: object
+    # Cabeceras de los últimos frames mandados a este cliente de visión, para pegar la
+    # pose de cámara también a respuestas tardías (después de un timeout)
+    sent_headers: deque = field(default_factory=lambda: deque(maxlen=8))
 
 
 @dataclass
@@ -68,6 +72,8 @@ class Stats:
     frames_in: int = 0
     frames_to_vision: int = 0
     frames_dropped: int = 0          # reemplazados por uno más nuevo antes de llegar a visión
+    frames_expired: int = 0          # esperaron más de max_frame_age sin visión libre
+    stale_detections: int = 0        # respuestas de visión a un frame que ya había expirado
     vision_timeouts: int = 0
     detections: int = 0
     states: int = 0
@@ -87,8 +93,9 @@ class Stats:
 
 
 class Hub:
-    def __init__(self, vision_timeout=2.0, hello_timeout=5.0):
+    def __init__(self, vision_timeout=2.0, hello_timeout=5.0, max_frame_age=1.0):
         self.vision_timeout_ms = vision_timeout * 1000.0
+        self.max_frame_age_ms = max_frame_age * 1000.0
         self.hello_timeout = hello_timeout
         self.clients = {}            # ws -> Client
         self.pending = {}            # drone_id -> (llegada_ms, header, bytes crudos)
@@ -114,6 +121,13 @@ class Hub:
                     self.stats.errors += 1
                     log.warning("mensaje inválido de %s: %s", client.name, e)
                     await self._send_error(ws, str(e))
+                except ConnectionClosed:
+                    raise
+                except Exception:
+                    # Un bug del hub con un mensaje raro no debe tirar la conexión del cliente
+                    self.stats.errors += 1
+                    log.exception("error interno procesando un mensaje de %s", client.name)
+                    await self._send_error(ws, "error interno del hub procesando el mensaje")
         except ConnectionClosed:
             pass
         finally:
@@ -140,12 +154,18 @@ class Hub:
 
         cid = next(self._ids)
         role = msg["role"]
-        client = Client(cid, role, msg.get("name") or f"{role}-{cid}", ws)
+        name = msg.get("name")
+        client = Client(cid, role, name if isinstance(name, str) and name else f"{role}-{cid}", ws)
+        # El welcome va ANTES de registrar al cliente: así ningún mensaje reenviado
+        # (state, frames) le puede llegar antes que el welcome.
+        try:
+            await ws.send(P.encode_json({"type": P.WELCOME, "client_id": cid, "role": role,
+                                         "version": P.PROTOCOL_VERSION}))
+            if self.mission and role in ROUTES[P.MISSION]:
+                await ws.send(P.encode_json(self.mission))
+        except ConnectionClosed:
+            return None
         self.clients[ws] = client
-        await ws.send(P.encode_json({"type": P.WELCOME, "client_id": cid, "role": role,
-                                     "version": P.PROTOCOL_VERSION}))
-        if self.mission and role in ROUTES[P.MISSION]:
-            await ws.send(P.encode_json(self.mission))
         log.info("conectado %s (%s)", client.name, role)
         if role == P.VISION:
             self._dispatch_frames()
@@ -176,15 +196,23 @@ class Hub:
 
     def _on_detections(self, client, msg):
         self.stats.detections += 1
-        flight = self.in_flight.pop(client.ws, None)
-        if flight is not None:
-            h = flight.header
-            if h["drone_id"] == msg["drone_id"] and h["frame_id"] == msg["frame_id"]:
-                rtt = P.now_ms() - flight.sent_ms
-                self.stats.vision_rtt_ms.append(rtt)
-                msg["vision_rtt_ms"] = round(rtt, 2)
-                # Pose de la cámara y metadatos del frame, para pasar la caja 2D a 3D
+        key = (msg["drone_id"], msg["frame_id"])
+        # Pose de la cámara y metadatos del frame, para pasar la caja 2D a 3D
+        for h in client.sent_headers:
+            if (h["drone_id"], h["frame_id"]) == key:
                 msg["frame"] = {k: v for k, v in h.items() if k != "type"}
+                break
+
+        flight = self.in_flight.get(client.ws)
+        if flight is None or (flight.header["drone_id"], flight.header["frame_id"]) != key:
+            # Respuesta tardía a un frame que ya expiró: se reenvía igual, pero si este
+            # cliente tiene otro frame asignado, sigue ocupado con ese.
+            self.stats.stale_detections += 1
+            return
+        del self.in_flight[client.ws]
+        rtt = P.now_ms() - flight.sent_ms
+        self.stats.vision_rtt_ms.append(rtt)
+        msg["vision_rtt_ms"] = round(rtt, 2)
         self._dispatch_frames()
 
     # ------------------------------------------------------------ frames
@@ -202,6 +230,9 @@ class Hub:
     def _dispatch_frames(self):
         """Manda frames pendientes a los clientes de visión libres (el más viejo primero)."""
         now = P.now_ms()
+        for drone_id in [d for d, (t, _, _) in self.pending.items() if now - t > self.max_frame_age_ms]:
+            del self.pending[drone_id]          # pose de cámara demasiado vieja para servir
+            self.stats.frames_expired += 1
         for c in self._clients_with_role(P.VISION):
             flight = self.in_flight.get(c.ws)
             if flight is not None:
@@ -216,6 +247,7 @@ class Hub:
             drone_id = min(self.pending, key=lambda d: self.pending[d][0])
             _, header, raw = self.pending.pop(drone_id)
             self.in_flight[c.ws] = InFlight(header, now)
+            c.sent_headers.append(header)
             broadcast([c.ws], raw)
             self.stats.frames_to_vision += 1
 
@@ -260,11 +292,13 @@ async def main():
     ap.add_argument("--port", type=int, default=P.DEFAULT_PORT)
     ap.add_argument("--vision-timeout", type=float, default=2.0,
                     help="segundos sin respuesta de visión antes de mandarle otro frame")
+    ap.add_argument("--max-frame-age", type=float, default=1.0,
+                    help="segundos que un frame puede esperar a visión antes de descartarse")
     ap.add_argument("--stats-every", type=float, default=5.0)
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
-    hub = Hub(vision_timeout=args.vision_timeout)
+    hub = Hub(vision_timeout=args.vision_timeout, max_frame_age=args.max_frame_age)
     server = await start(hub, args.host, args.port)
     log.info("hub escuchando en ws://%s:%d", args.host, args.port)
     async with server:
