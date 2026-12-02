@@ -1,0 +1,203 @@
+"""Protocolo de mensajes entre Unity, visión y control central.
+
+Hay dos tipos de mensaje sobre el WebSocket:
+
+1. **Texto (JSON)**: todo lo que no es imagen. Siempre lleva un campo "type".
+2. **Binario (frames de cámara)**: una cabecera JSON + los bytes de la imagen:
+
+       [4 bytes: largo N de la cabecera, big-endian][N bytes: cabecera JSON UTF-8][JPEG]
+
+   La cabecera lleva "type": "frame", el dron, el número de frame y la pose de la
+   cámara. Así no se mete la imagen en base64 (33 % más pesado y más lento).
+
+Ejes como en Unity: Y es arriba (mano izquierda). Unidades: metros, segundos.
+"""
+import json
+import struct
+import time
+
+PROTOCOL_VERSION = 1
+DEFAULT_PORT = 8766
+
+# Roles que puede declarar un cliente en el "hello"
+UNITY = "unity"        # simulación: manda frames y estado, recibe comandos
+VISION = "vision"      # YOLO/OpenVINO: recibe frames, manda detecciones
+CONTROL = "control"    # AgentPy: recibe estado y detecciones, manda comandos
+MONITOR = "monitor"    # solo escucha (logs, dashboard, métricas)
+ROLES = {UNITY, VISION, CONTROL, MONITOR}
+
+# Tipos de mensaje
+HELLO = "hello"            # cliente -> hub   (primer mensaje obligatorio)
+WELCOME = "welcome"        # hub -> cliente   (respuesta al hello)
+STATE = "state"            # unity -> control, monitor
+FRAME = "frame"            # unity -> vision  (binario)
+DETECTIONS = "detections"  # vision -> control, unity, monitor
+COMMAND = "command"        # control -> unity, monitor
+MISSION = "mission"        # cualquiera -> control, unity, monitor (descripción del objetivo)
+ERROR = "error"            # hub -> cliente
+STATS = "stats"            # hub -> monitor (contadores y latencias, cada pocos segundos)
+
+DRONE_MODES = {"auto", "manual"}
+
+# Campos obligatorios por tipo (se valida en el hub antes de reenviar)
+REQUIRED_FIELDS = {
+    HELLO: ("role",),
+    STATE: ("t", "drones"),
+    FRAME: ("drone_id", "frame_id"),
+    DETECTIONS: ("drone_id", "frame_id", "detections"),
+    COMMAND: ("drones",),
+    MISSION: ("description",),
+}
+
+_HEADER_LEN = struct.Struct(">I")
+
+
+class ProtocolError(ValueError):
+    """Mensaje mal formado. El hub responde con un mensaje "error" y no lo reenvía."""
+
+
+def now_ms():
+    """Reloj de pared en milisegundos, para medir latencia entre procesos."""
+    return time.time() * 1000.0
+
+
+# ---------------------------------------------------------------- JSON
+
+def encode_json(msg):
+    return json.dumps(msg, separators=(",", ":"))
+
+
+def decode_json(text):
+    try:
+        msg = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ProtocolError(f"JSON inválido: {e.msg}") from None
+    if not isinstance(msg, dict):
+        raise ProtocolError("el mensaje debe ser un objeto JSON")
+    validate(msg)
+    return msg
+
+
+# ---------------------------------------------------------------- frames binarios
+
+def encode_frame(header, image_bytes):
+    """Empaqueta cabecera + imagen. `header` debe tener al menos drone_id y frame_id."""
+    header = {"type": FRAME, **header}
+    validate(header)
+    raw = json.dumps(header, separators=(",", ":")).encode("utf-8")
+    return _HEADER_LEN.pack(len(raw)) + raw + bytes(image_bytes)
+
+
+def decode_frame(data):
+    """Devuelve (cabecera, bytes_de_imagen)."""
+    if len(data) < _HEADER_LEN.size:
+        raise ProtocolError("frame binario demasiado corto")
+    (n,) = _HEADER_LEN.unpack_from(data)
+    end = _HEADER_LEN.size + n
+    if n == 0 or end > len(data):
+        raise ProtocolError("largo de cabecera inválido en frame binario")
+    try:
+        header = json.loads(data[_HEADER_LEN.size:end].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ProtocolError("cabecera de frame no es JSON válido") from None
+    if not isinstance(header, dict) or header.get("type") != FRAME:
+        raise ProtocolError('la cabecera del frame debe tener "type": "frame"')
+    validate(header)
+    return header, data[end:]
+
+
+# ---------------------------------------------------------------- validación
+
+def _is_vec3(v):
+    return isinstance(v, (list, tuple)) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)
+
+
+def validate(msg):
+    """Revisa lo mínimo para que el receptor no truene. Lanza ProtocolError."""
+    kind = msg.get("type")
+    if not isinstance(kind, str):
+        raise ProtocolError('falta el campo "type"')
+    missing = [f for f in REQUIRED_FIELDS.get(kind, ()) if f not in msg]
+    if missing:
+        raise ProtocolError(f'"{kind}" sin campos obligatorios: {", ".join(missing)}')
+
+    if kind == HELLO and msg["role"] not in ROLES:
+        raise ProtocolError(f'rol desconocido "{msg["role"]}"; usa uno de {sorted(ROLES)}')
+
+    if kind == STATE:
+        if not isinstance(msg["drones"], list):
+            raise ProtocolError('"drones" debe ser una lista')
+        for d in msg["drones"]:
+            if not isinstance(d, dict) or "id" not in d or not _is_vec3(d.get("pos")):
+                raise ProtocolError('cada dron en "state" necesita "id" y "pos" [x, y, z]')
+            if "mode" in d and d["mode"] not in DRONE_MODES:
+                raise ProtocolError(f'modo de dron inválido "{d["mode"]}"; usa auto o manual')
+
+    if kind == COMMAND:
+        if not isinstance(msg["drones"], list):
+            raise ProtocolError('"drones" debe ser una lista')
+        for d in msg["drones"]:
+            if not isinstance(d, dict) or "id" not in d or not _is_vec3(d.get("velocity")):
+                raise ProtocolError('cada dron en "command" necesita "id" y "velocity" [vx, vy, vz]')
+
+    if kind == DETECTIONS:
+        if not isinstance(msg["detections"], list):
+            raise ProtocolError('"detections" debe ser una lista')
+        for d in msg["detections"]:
+            if (not isinstance(d, dict) or "confidence" not in d
+                    or not isinstance(d.get("bounding_box"), (list, tuple)) or len(d["bounding_box"]) != 4):
+                raise ProtocolError('cada detección necesita "confidence" y "bounding_box" [x1, y1, x2, y2]')
+    return msg
+
+
+# ---------------------------------------------------------------- constructores
+
+def hello(role, name=None):
+    msg = {"type": HELLO, "role": role, "version": PROTOCOL_VERSION}
+    if name:
+        msg["name"] = name
+    return msg
+
+
+def state(t, drones):
+    """drones: [{"id": 0, "pos": [x,y,z], "vel": [x,y,z], "mode": "auto"}, ...]"""
+    return {"type": STATE, "t": t, "drones": drones, "ts": now_ms()}
+
+
+def detections(drone_id, frame_id, dets, image_size=None, inference_ms=None):
+    """dets: [{"class": "person", "confidence": 0.84, "bounding_box": [x1,y1,x2,y2]}, ...]"""
+    msg = {"type": DETECTIONS, "drone_id": drone_id, "frame_id": frame_id,
+           "detections": dets, "ts": now_ms()}
+    if image_size is not None:
+        msg["image_size"] = list(image_size)
+    if inference_ms is not None:
+        msg["inference_ms"] = round(inference_ms, 2)
+    return msg
+
+
+def command(drones, tick=None):
+    """drones: [{"id": 0, "velocity": [vx, vy, vz]}, ...]"""
+    msg = {"type": COMMAND, "drones": drones, "ts": now_ms()}
+    if tick is not None:
+        msg["tick"] = tick
+    return msg
+
+
+def mission(description):
+    return {"type": MISSION, "description": description, "ts": now_ms()}
+
+
+def frame_header(drone_id, frame_id, width, height, cam_pos=None, cam_rot=None, fov=None,
+                 encoding="jpeg"):
+    """Cabecera de un frame. cam_pos [x,y,z] y cam_rot (cuaternión [x,y,z,w]) son la pose
+    de la cámara en el momento de la captura: con ellas control puede pasar la caja 2D
+    del detector a una posición 3D en el mundo."""
+    h = {"drone_id": drone_id, "frame_id": frame_id, "width": width, "height": height,
+         "encoding": encoding, "ts": now_ms()}
+    if cam_pos is not None:
+        h["cam_pos"] = list(cam_pos)
+    if cam_rot is not None:
+        h["cam_rot"] = list(cam_rot)
+    if fov is not None:
+        h["fov"] = fov
+    return h
