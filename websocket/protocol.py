@@ -129,6 +129,12 @@ def _is_vec3(v):
     return isinstance(v, (list, tuple)) and len(v) == 3 and all(_is_num(x) for x in v)
 
 
+def _check_unique_ids(drones, kind):
+    ids = [d["id"] for d in drones]
+    if len(ids) != len(set(ids)):
+        raise ProtocolError(f'ids de dron repetidos en "{kind}"')
+
+
 def _require_ints(msg, *fields):
     for f in fields:
         if not _is_int(msg[f]):
@@ -148,6 +154,8 @@ def validate(msg):
         raise ProtocolError(f'rol desconocido "{msg["role"]}"; usa uno de {sorted(ROLES)}')
 
     if kind == STATE:
+        if not _is_num(msg["t"]):
+            raise ProtocolError('"t" debe ser un número (segundos de simulación)')
         if not isinstance(msg["drones"], list):
             raise ProtocolError('"drones" debe ser una lista')
         for d in msg["drones"]:
@@ -155,6 +163,7 @@ def validate(msg):
                 raise ProtocolError('cada dron en "state" necesita "id" entero y "pos" [x, y, z]')
             if "mode" in d and (not isinstance(d["mode"], str) or d["mode"] not in DRONE_MODES):
                 raise ProtocolError(f'modo de dron inválido "{d["mode"]}"; usa auto o manual')
+        _check_unique_ids(msg["drones"], kind)
 
     if kind == COMMAND:
         if not isinstance(msg["drones"], list):
@@ -162,9 +171,17 @@ def validate(msg):
         for d in msg["drones"]:
             if not isinstance(d, dict) or not _is_int(d.get("id")) or not _is_vec3(d.get("velocity")):
                 raise ProtocolError('cada dron en "command" necesita "id" entero y "velocity" [vx, vy, vz]')
+        _check_unique_ids(msg["drones"], kind)
 
     if kind in (FRAME, DETECTIONS):
         _require_ints(msg, "drone_id", "frame_id")
+
+    if kind == FRAME:
+        if ("width" in msg) != ("height" in msg):
+            raise ProtocolError('el frame debe traer "width" y "height" juntos')
+        for f in ("width", "height"):
+            if f in msg and not (_is_int(msg[f]) and msg[f] > 0):
+                raise ProtocolError(f'"{f}" debe ser un entero positivo')
 
     if kind == DETECTIONS:
         if not isinstance(msg["detections"], list):

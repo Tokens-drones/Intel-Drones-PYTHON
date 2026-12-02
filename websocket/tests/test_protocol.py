@@ -77,3 +77,21 @@ def test_frame_header_with_unhashable_drone_id_is_rejected():
 def test_encoding_nan_fails_instead_of_sending_invalid_json():
     with pytest.raises(ValueError):
         P.encode_json({"type": "state", "t": float("nan"), "drones": []})
+
+
+@pytest.mark.parametrize("text", [
+    '{"type": "state", "t": "abc", "drones": []}',
+    '{"type": "state", "t": null, "drones": []}',
+    '{"type": "state", "t": 0, "drones": [{"id": 0, "pos": [0, 0, 0]}, {"id": 0, "pos": [1, 1, 1]}]}',
+    '{"type": "command", "drones": [{"id": 1, "velocity": [0, 0, 0]}, {"id": 1, "velocity": [1, 0, 0]}]}',
+])
+def test_state_time_and_unique_ids_are_validated(text):
+    with pytest.raises(P.ProtocolError):
+        P.decode_json(text)
+
+
+@pytest.mark.parametrize("extra", [{"width": 640}, {"height": 480}, {"width": 0, "height": 480},
+                                   {"width": "640", "height": 480}])
+def test_frame_width_and_height_go_together_and_are_positive(extra):
+    with pytest.raises(P.ProtocolError):
+        P.encode_frame({"drone_id": 0, "frame_id": 1, **extra}, b"jpeg")
