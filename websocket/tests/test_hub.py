@@ -276,6 +276,9 @@ def test_client_that_drops_during_welcome_is_not_registered():
         async def send(self, _):
             raise ConnectionClosed(None, None)
 
+        async def close(self, *args, **kwargs):
+            pass
+
     async def scenario():
         hub = Hub()
         assert await hub._handshake(DropsOnSend()) is None
@@ -343,3 +346,32 @@ def test_frames_older_than_max_age_are_not_sent_to_vision():
             await unity.send_frame(*frame(0, 2))
             assert (await vision.recv(timeout=2))["frame_id"] == 2
     run(scenario())
+
+
+def test_client_that_stops_reading_is_skipped_not_buffered_forever():
+    import server
+    from server import Client, Hub
+
+    class Transport:
+        def __init__(self, size):
+            self.size = size
+
+        def get_write_buffer_size(self):
+            return self.size
+
+    class FakeWs:
+        def __init__(self, size):
+            self.transport = Transport(size)
+
+    sent = []
+    hub = Hub()
+    slow, fast = FakeWs(server.MAX_CLIENT_BUFFER + 1), FakeWs(0)
+    hub.clients = {slow: Client(1, "control", "lento", slow), fast: Client(2, "control", "rapido", fast)}
+    original = server.broadcast
+    server.broadcast = lambda targets, msg: sent.append(list(targets))
+    try:
+        hub._send_to_roles(("control",), "{}")
+    finally:
+        server.broadcast = original
+    assert sent == [[fast]]
+    assert hub.stats.skipped_slow_client == 1

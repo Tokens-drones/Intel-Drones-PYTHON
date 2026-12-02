@@ -35,6 +35,11 @@ import protocol as P
 
 log = logging.getLogger("hub")
 
+# Si un cliente deja de leer, sus mensajes se acumulan en su buffer de escritura
+# (broadcast no espera). Por encima de este tamaño se le dejan de mandar mensajes hasta
+# que vacíe su buffer: para tiempo real vale más el siguiente mensaje que uno viejo.
+MAX_CLIENT_BUFFER = 1024 * 1024
+
 # Quién puede mandar cada tipo de mensaje y a qué roles se reenvía
 SENDERS = {
     P.STATE: {P.UNITY},
@@ -80,6 +85,7 @@ class Stats:
     commands: int = 0
     missions: int = 0
     errors: int = 0
+    skipped_slow_client: int = 0     # mensajes no enviados porque el cliente no estaba leyendo
     vision_rtt_ms: deque = field(default_factory=lambda: deque(maxlen=500))
 
     def snapshot(self):
@@ -248,7 +254,7 @@ class Hub:
             _, header, raw = self.pending.pop(drone_id)
             self.in_flight[c.ws] = InFlight(header, now)
             c.sent_headers.append(header)
-            broadcast([c.ws], raw)
+            self._broadcast([c], raw)
             self.stats.frames_to_vision += 1
 
     # ------------------------------------------------------------ utilidades
@@ -257,9 +263,18 @@ class Hub:
         return [c for c in self.clients.values() if c.role == role]
 
     def _send_to_roles(self, roles, text, exclude=None):
-        targets = [c.ws for c in self.clients.values() if c.role in roles and c.ws is not exclude]
+        self._broadcast([c for c in self.clients.values()
+                         if c.role in roles and c.ws is not exclude], text)
+
+    def _broadcast(self, clients, message):
+        targets = []
+        for c in clients:
+            if _write_buffer_size(c.ws) > MAX_CLIENT_BUFFER:
+                self.stats.skipped_slow_client += 1
+                continue
+            targets.append(c.ws)
         if targets:
-            broadcast(targets, text)
+            broadcast(targets, message)
 
     async def _send_error(self, ws, reason):
         try:
@@ -278,6 +293,14 @@ class Hub:
             snap["clients"] = roles
             log.info("stats %s", snap)
             self._send_to_roles((P.MONITOR,), P.encode_json({"type": P.STATS, **snap, "ts": P.now_ms()}))
+
+
+def _write_buffer_size(ws):
+    transport = getattr(ws, "transport", None)
+    try:
+        return transport.get_write_buffer_size() if transport is not None else 0
+    except Exception:
+        return 0
 
 
 async def start(hub, host="0.0.0.0", port=P.DEFAULT_PORT):
