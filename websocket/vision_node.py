@@ -28,6 +28,24 @@ except ImportError:          # el detector falso no necesita decodificar la imag
     cv2 = None
 
 
+def _native(x):
+    """Escalares de numpy (np.float32, np.int64) -> float/int de Python."""
+    return x.item() if hasattr(x, "item") else x
+
+
+def normalize_detections(dets):
+    """Deja las detecciones con tipos nativos para que pasen la validación del protocolo."""
+    out = []
+    for d in dets:
+        d = dict(d)
+        d.setdefault("class", "person")
+        d["confidence"] = _native(d.get("confidence"))
+        if d.get("bounding_box") is not None:
+            d["bounding_box"] = [_native(v) for v in d["bounding_box"]]
+        out.append(d)
+    return out
+
+
 def decode_jpeg(image_bytes):
     if cv2 is None:
         return None
@@ -61,9 +79,8 @@ async def run(detector, url, name="vision", stop=None):
             else:
                 t0 = time.perf_counter()
                 try:
-                    dets = await asyncio.to_thread(detector.detect_candidates, frame)
-                    for d in dets:
-                        d.setdefault("class", "person")
+                    dets = normalize_detections(
+                        await asyncio.to_thread(detector.detect_candidates, frame))
                 except Exception:
                     # Un frame raro no debe tumbar el nodo: se responde vacío y se sigue
                     log.exception("el detector falló con el frame %s del dron %s",
@@ -71,7 +88,7 @@ async def run(detector, url, name="vision", stop=None):
                     dets = []
                 t_ms = (time.perf_counter() - t0) * 1000.0
 
-            size = (msg.get("width"), msg.get("height")) if "width" in msg else None
+            size = (msg["width"], msg["height"]) if "width" in msg and "height" in msg else None
             try:
                 reply = P.detections(msg["drone_id"], msg["frame_id"], dets,
                                      image_size=size, inference_ms=t_ms)
@@ -89,6 +106,8 @@ def main():
     ap.add_argument("--url", default=f"ws://localhost:{P.DEFAULT_PORT}")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    if cv2 is None:
+        sys.exit("vision_node.py necesita OpenCV para decodificar los JPEG: pip install opencv-python")
 
     vision_dir = Path(__file__).resolve().parent.parent / "nodo_vision"
     sys.path.insert(0, str(vision_dir))

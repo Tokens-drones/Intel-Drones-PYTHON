@@ -61,3 +61,22 @@ def test_fake_unity_keeps_obeying_a_restarted_control():
     unity.apply_command(P.command([{"id": 0, "velocity": [1, 0, 0]}], tick=5000))
     unity.apply_command(P.command([{"id": 0, "velocity": [0, 0, 2]}], tick=1))   # control reiniciado
     assert unity.drones[0]["vel"] == [0, 0, 2]
+
+
+class NumpyDetector:
+    """Como YOLO real: escalares de numpy en lugar de float/int de Python."""
+
+    def detect_candidates(self, _frame):
+        import numpy as np
+        return [{"confidence": np.float32(0.84), "bounding_box": [np.int64(412), np.int64(195),
+                                                                  np.float32(489.5), np.int64(340)]}]
+
+
+def test_vision_node_converts_numpy_types_instead_of_dropping(monkeypatch):
+    monkeypatch.setattr(vision_node, "decode_jpeg", lambda _b: object())
+    (reply,) = _run_vision_with(NumpyDetector(), 1)
+    det = reply["detections"][0]
+    assert abs(det["confidence"] - 0.84) < 1e-6
+    assert det["bounding_box"] == [412, 195, 489.5, 340]
+    assert det["class"] == "person"
+    assert reply["image_size"] == [640, 480]
