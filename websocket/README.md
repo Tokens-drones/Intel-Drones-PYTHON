@@ -33,7 +33,7 @@ state │    │ command            │   HUB   │      detections     │
 | Cliente Python reutilizable (`client.py`) | Implementado y probado |
 | Simuladores: Unity, visión y control falsos (`sim/`) | Implementado y probado |
 | Nodo de visión conectado al hub (`vision_node.py`) | Implementado; probado solo con el detector falso |
-| Pruebas automáticas (62) | Implementado |
+| Pruebas automáticas (64) | Implementado |
 | Cliente C# para Unity | **Pendiente** |
 | Conectar `control_central` (SwarmModel) al hub | **Pendiente** |
 | Probar `vision_node.py` con el modelo YOLO/OpenVINO real | **Pendiente** |

@@ -80,3 +80,10 @@ def test_vision_node_converts_numpy_types_instead_of_dropping(monkeypatch):
     assert det["bounding_box"] == [412, 195, 489.5, 340]
     assert det["class"] == "person"
     assert reply["image_size"] == [640, 480]
+
+
+def test_normalize_drops_only_the_malformed_detection():
+    good = {"confidence": 0.9, "bounding_box": [1, 2, 3, 4]}
+    out = vision_node.normalize_detections([None, good, {"confidence": 0.5, "bounding_box": 7},
+                                            {"bounding_box": [1, 2, 3, 4]}, ("a", "b")])
+    assert out == [{**good, "class": "person"}]

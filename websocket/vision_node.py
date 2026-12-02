@@ -34,14 +34,19 @@ def _native(x):
 
 
 def normalize_detections(dets):
-    """Deja las detecciones con tipos nativos para que pasen la validación del protocolo."""
+    """Deja las detecciones con tipos nativos para que pasen la validación del protocolo.
+    Una detección mal formada se descarta sola; las demás del frame se conservan."""
     out = []
     for d in dets:
-        d = dict(d)
-        d.setdefault("class", "person")
-        d["confidence"] = _native(d.get("confidence"))
-        if d.get("bounding_box") is not None:
+        try:
+            d = dict(d)
+            d.setdefault("class", "person")
+            d["confidence"] = _native(d["confidence"])
             d["bounding_box"] = [_native(v) for v in d["bounding_box"]]
+            P.validate(P.detections(0, 0, [d]))
+        except (TypeError, ValueError, KeyError, P.ProtocolError) as e:
+            log.warning("se descarta una detección mal formada (%r): %s", d, e)
+            continue
         out.append(d)
     return out
 
