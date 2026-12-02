@@ -250,6 +250,10 @@ class Hub:
                 del self.in_flight[c.ws]
             if not self.pending:
                 return
+            if _write_buffer_size(c.ws) > MAX_CLIENT_BUFFER:
+                # No está leyendo: no se le asigna frame (se quedaría "en vuelo" sin llegar)
+                self.stats.skipped_slow_client += 1
+                continue
             drone_id = min(self.pending, key=lambda d: self.pending[d][0])
             _, header, raw = self.pending.pop(drone_id)
             self.in_flight[c.ws] = InFlight(header, now)

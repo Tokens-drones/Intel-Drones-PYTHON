@@ -375,3 +375,33 @@ def test_client_that_stops_reading_is_skipped_not_buffered_forever():
         server.broadcast = original
     assert sent == [[fast]]
     assert hub.stats.skipped_slow_client == 1
+
+
+def test_vision_that_stops_reading_does_not_take_frames():
+    import server
+    from server import Client, Hub
+
+    class Transport:
+        def __init__(self, size):
+            self.size = size
+
+        def get_write_buffer_size(self):
+            return self.size
+
+    class FakeWs:
+        def __init__(self, size):
+            self.transport = Transport(size)
+
+    hub = Hub()
+    slow, fast = FakeWs(server.MAX_CLIENT_BUFFER + 1), FakeWs(0)
+    hub.clients = {slow: Client(1, "vision", "lenta", slow), fast: Client(2, "vision", "rapida", fast)}
+    hub.pending = {0: (P.now_ms(), {"drone_id": 0, "frame_id": 1}, b"raw")}
+    sent = []
+    original = server.broadcast
+    server.broadcast = lambda targets, msg: sent.append(list(targets))
+    try:
+        hub._dispatch_frames()
+    finally:
+        server.broadcast = original
+    assert sent == [[fast]]
+    assert slow not in hub.in_flight and fast in hub.in_flight
