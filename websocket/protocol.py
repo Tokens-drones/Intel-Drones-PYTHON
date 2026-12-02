@@ -63,13 +63,22 @@ def now_ms():
 
 # ---------------------------------------------------------------- JSON
 
+def _reject_constant(name):
+    # json.loads acepta NaN/Infinity, pero no son JSON válido y los parsers de C# truenan
+    raise ProtocolError(f"{name} no es un número JSON válido")
+
+
+def _loads(text):
+    return json.loads(text, parse_constant=_reject_constant)
+
+
 def encode_json(msg):
-    return json.dumps(msg, separators=(",", ":"))
+    return json.dumps(msg, separators=(",", ":"), allow_nan=False)
 
 
 def decode_json(text):
     try:
-        msg = json.loads(text)
+        msg = _loads(text)
     except json.JSONDecodeError as e:
         raise ProtocolError(f"JSON inválido: {e.msg}") from None
     if not isinstance(msg, dict):
@@ -84,7 +93,7 @@ def encode_frame(header, image_bytes):
     """Empaqueta cabecera + imagen. `header` debe tener al menos drone_id y frame_id."""
     header = {"type": FRAME, **header}
     validate(header)
-    raw = json.dumps(header, separators=(",", ":")).encode("utf-8")
+    raw = json.dumps(header, separators=(",", ":"), allow_nan=False).encode("utf-8")
     return _HEADER_LEN.pack(len(raw)) + raw + bytes(image_bytes)
 
 
@@ -97,7 +106,7 @@ def decode_frame(data):
     if n == 0 or end > len(data):
         raise ProtocolError("largo de cabecera inválido en frame binario")
     try:
-        header = json.loads(data[_HEADER_LEN.size:end].decode("utf-8"))
+        header = _loads(data[_HEADER_LEN.size:end].decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise ProtocolError("cabecera de frame no es JSON válido") from None
     if not isinstance(header, dict) or header.get("type") != FRAME:
@@ -108,8 +117,22 @@ def decode_frame(data):
 
 # ---------------------------------------------------------------- validación
 
+def _is_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _is_int(x):
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
 def _is_vec3(v):
-    return isinstance(v, (list, tuple)) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)
+    return isinstance(v, (list, tuple)) and len(v) == 3 and all(_is_num(x) for x in v)
+
+
+def _require_ints(msg, *fields):
+    for f in fields:
+        if not _is_int(msg[f]):
+            raise ProtocolError(f'"{f}" debe ser un entero')
 
 
 def validate(msg):
@@ -121,31 +144,35 @@ def validate(msg):
     if missing:
         raise ProtocolError(f'"{kind}" sin campos obligatorios: {", ".join(missing)}')
 
-    if kind == HELLO and msg["role"] not in ROLES:
+    if kind == HELLO and (not isinstance(msg["role"], str) or msg["role"] not in ROLES):
         raise ProtocolError(f'rol desconocido "{msg["role"]}"; usa uno de {sorted(ROLES)}')
 
     if kind == STATE:
         if not isinstance(msg["drones"], list):
             raise ProtocolError('"drones" debe ser una lista')
         for d in msg["drones"]:
-            if not isinstance(d, dict) or "id" not in d or not _is_vec3(d.get("pos")):
-                raise ProtocolError('cada dron en "state" necesita "id" y "pos" [x, y, z]')
-            if "mode" in d and d["mode"] not in DRONE_MODES:
+            if not isinstance(d, dict) or not _is_int(d.get("id")) or not _is_vec3(d.get("pos")):
+                raise ProtocolError('cada dron en "state" necesita "id" entero y "pos" [x, y, z]')
+            if "mode" in d and (not isinstance(d["mode"], str) or d["mode"] not in DRONE_MODES):
                 raise ProtocolError(f'modo de dron inválido "{d["mode"]}"; usa auto o manual')
 
     if kind == COMMAND:
         if not isinstance(msg["drones"], list):
             raise ProtocolError('"drones" debe ser una lista')
         for d in msg["drones"]:
-            if not isinstance(d, dict) or "id" not in d or not _is_vec3(d.get("velocity")):
-                raise ProtocolError('cada dron en "command" necesita "id" y "velocity" [vx, vy, vz]')
+            if not isinstance(d, dict) or not _is_int(d.get("id")) or not _is_vec3(d.get("velocity")):
+                raise ProtocolError('cada dron en "command" necesita "id" entero y "velocity" [vx, vy, vz]')
+
+    if kind in (FRAME, DETECTIONS):
+        _require_ints(msg, "drone_id", "frame_id")
 
     if kind == DETECTIONS:
         if not isinstance(msg["detections"], list):
             raise ProtocolError('"detections" debe ser una lista')
         for d in msg["detections"]:
-            if (not isinstance(d, dict) or "confidence" not in d
-                    or not isinstance(d.get("bounding_box"), (list, tuple)) or len(d["bounding_box"]) != 4):
+            if (not isinstance(d, dict) or not _is_num(d.get("confidence"))
+                    or not isinstance(d.get("bounding_box"), (list, tuple)) or len(d["bounding_box"]) != 4
+                    or not all(_is_num(x) for x in d["bounding_box"])):
                 raise ProtocolError('cada detección necesita "confidence" y "bounding_box" [x1, y1, x2, y2]')
     return msg
 

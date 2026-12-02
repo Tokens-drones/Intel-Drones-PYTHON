@@ -42,3 +42,38 @@ def test_builders_produce_valid_messages():
                 P.command([{"id": 0, "velocity": [1, 0, 0]}], tick=3),
                 P.mission("Persona con chaqueta naranja, cuadrante Norte")):
         assert P.decode_json(P.encode_json(msg)) == msg
+
+
+@pytest.mark.parametrize("text", [
+    '{"type": "hello", "role": ["unity"]}',
+    '{"type": "state", "t": 0, "drones": [{"id": 0, "pos": [1, 2, 3], "mode": ["auto"]}]}',
+    '{"type": "state", "t": 0, "drones": [{"id": [0], "pos": [1, 2, 3]}]}',
+    '{"type": "state", "t": 0, "drones": [{"id": 0, "pos": [1, true, 3]}]}',
+    '{"type": "command", "drones": [{"id": {"a": 1}, "velocity": [1, 0, 0]}]}',
+    '{"type": "detections", "drone_id": [1], "frame_id": 1, "detections": []}',
+    '{"type": "detections", "drone_id": 1, "frame_id": "1", "detections": []}',
+    '{"type": "detections", "drone_id": 1, "frame_id": 1, "detections": [{"confidence": "alta", "bounding_box": [1, 2, 3, 4]}]}',
+])
+def test_wrong_field_types_raise_protocol_error_not_type_error(text):
+    with pytest.raises(P.ProtocolError):
+        P.decode_json(text)
+
+
+@pytest.mark.parametrize("const", ["NaN", "Infinity", "-Infinity"])
+def test_nan_and_infinity_are_rejected(const):
+    text = '{"type": "state", "t": %s, "drones": []}' % const
+    with pytest.raises(P.ProtocolError):
+        P.decode_json(text)
+
+
+def test_frame_header_with_unhashable_drone_id_is_rejected():
+    import json
+    import struct
+    raw = json.dumps({"type": "frame", "drone_id": [1], "frame_id": 1}).encode()
+    with pytest.raises(P.ProtocolError):
+        P.decode_frame(struct.pack(">I", len(raw)) + raw + b"jpeg")
+
+
+def test_encoding_nan_fails_instead_of_sending_invalid_json():
+    with pytest.raises(ValueError):
+        P.encode_json({"type": "state", "t": float("nan"), "drones": []})
