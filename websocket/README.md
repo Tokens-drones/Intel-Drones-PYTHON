@@ -33,7 +33,7 @@ state │    │ command            │   HUB   │      detections     │
 | Cliente Python reutilizable (`client.py`) | Implementado y probado |
 | Simuladores: Unity, visión y control falsos (`sim/`) | Implementado y probado |
 | Nodo de visión conectado al hub (`vision_node.py`) | Implementado; probado solo con el detector falso |
-| Pruebas automáticas (52) | Implementado |
+| Pruebas automáticas (62) | Implementado |
 | Cliente C# para Unity | **Pendiente** |
 | Conectar `control_central` (SwarmModel) al hub | **Pendiente** |
 | Probar `vision_node.py` con el modelo YOLO/OpenVINO real | **Pendiente** |
@@ -95,8 +95,10 @@ Roles: `unity`, `vision`, `control`, `monitor` (solo escucha; recibe también `s
 
 Si un rol manda algo que no le toca (por ejemplo visión manda `command`), el hub
 responde `error` y no lo reenvía. Un mensaje inválido **no** cierra la conexión.
-`drone_id`, `frame_id` y los `id` de dron deben ser enteros; `NaN` e `Infinity` no se
-aceptan (no son JSON válido y los parsers de C# fallan con ellos).
+`drone_id`, `frame_id` y los `id` de dron deben ser enteros (sin repetir dentro de un
+mismo `state` o `command`), `t` debe ser número, y `width`/`height` del frame van juntos
+y son enteros positivos. `NaN` e `Infinity` no se aceptan (no son JSON válido y los
+parsers de C# fallan con ellos).
 
 ### 3. Mensajes
 
@@ -110,11 +112,14 @@ aceptan (no son JSON válido y los parsers de C# fallan con ellos).
 // control -> unity: velocidad deseada por dron. Llegan en orden (una sola conexión
 // TCP), así que Unity aplica siempre el último. "tick" es solo informativo: NO filtrar
 // por tick, porque si control se reinicia vuelve a empezar en 1.
-// Unity no aplica comandos a drones en "manual" (los maneja el joystick)
+// Unity no aplica comandos a drones en "manual": su velocidad la da el joystick (cero si
+// nadie lo mueve). Al pasar de "manual" a "auto", Unity usa el siguiente comando.
 {"type": "command", "tick": 431, "drones": [{"id": 0, "velocity": [1.0, 0.0, 2.0]}]}
 
 // vision -> control y unity. El hub le agrega "frame" (cabecera del frame original,
-// con la pose de la cámara) y "vision_rtt_ms"
+// con la pose de la cámara) y "vision_rtt_ms". OJO: "frame" puede faltar si la
+// respuesta llega muy tarde (más de 8 frames después); control debe ignorar esas
+// detecciones para ubicar al objetivo en 3D
 {"type": "detections", "drone_id": 1, "frame_id": 4821, "image_size": [640, 480],
  "inference_ms": 23.4,
  "detections": [{"class": "person", "confidence": 0.84, "bounding_box": [412, 195, 489, 340]}],
@@ -173,8 +178,9 @@ if (BitConverter.IsLittleEndian) Array.Reverse(len);   // big-endian
 - Con varios clientes de visión (`vision_node.py` corrido dos veces), los frames se
   reparten entre los que estén libres.
 
-Medido con `demo.py` en una Mac (simuladores, **no** con el modelo real; 3 drones,
-inferencia simulada de 40 ms, 6 s):
+Medido con `python demo.py --seconds 6` y `python demo.py --seconds 6 --vision-workers 2`
+en una Mac (simuladores, **no** con el modelo real; 3 drones a 10 FPS, inferencia
+simulada de 40 ms):
 
 | Visión | Frames recibidos / descartados | Latencia de visión (prom.) | Captura → detección en Unity (prom. / p95) |
 |---|---|---|---|
@@ -241,5 +247,6 @@ websocket/
   siguiente frame de ese dron lo reemplaza).
 - Si el detector lanza una excepción con un frame, `vision_node.py` lo registra y responde
   con una lista vacía para ese frame en lugar de cerrarse.
-- `broadcast` no espera a clientes lentos: si un cliente no lee, sus mensajes se acumulan
-  en su conexión, no en el hub.
+- Si un cliente deja de leer y su buffer de escritura pasa de 1 MB, el hub le deja de
+  mandar mensajes (`skipped_slow_client`) hasta que lo vacíe; si sigue sin responder, el
+  ping de websockets cierra la conexión (~40 s).
