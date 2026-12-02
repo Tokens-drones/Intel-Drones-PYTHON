@@ -60,14 +60,28 @@ async def run(detector, url, name="vision", stop=None):
                 t_ms = 0.0
             else:
                 t0 = time.perf_counter()
-                dets = await asyncio.to_thread(detector.detect_candidates, frame)
+                try:
+                    dets = await asyncio.to_thread(detector.detect_candidates, frame)
+                    for d in dets:
+                        d.setdefault("class", "person")
+                except Exception:
+                    # Un frame raro no debe tumbar el nodo: se responde vacío y se sigue
+                    log.exception("el detector falló con el frame %s del dron %s",
+                                  msg["frame_id"], msg["drone_id"])
+                    dets = []
                 t_ms = (time.perf_counter() - t0) * 1000.0
-                for d in dets:
-                    d.setdefault("class", "person")
 
             size = (msg.get("width"), msg.get("height")) if "width" in msg else None
-            await hub.send(P.detections(msg["drone_id"], msg["frame_id"], dets,
-                                        image_size=size, inference_ms=t_ms))
+            try:
+                reply = P.detections(msg["drone_id"], msg["frame_id"], dets,
+                                     image_size=size, inference_ms=t_ms)
+                P.validate(reply)
+            except (P.ProtocolError, ValueError) as e:
+                # El detector devolvió algo fuera del protocolo (ej. tipos de numpy)
+                log.warning("detecciones inválidas del detector (%s); se manda vacío", e)
+                reply = P.detections(msg["drone_id"], msg["frame_id"], [],
+                                     image_size=size, inference_ms=t_ms)
+            await hub.send(reply)
 
 
 def main():
