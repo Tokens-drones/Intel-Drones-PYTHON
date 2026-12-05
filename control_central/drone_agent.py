@@ -17,6 +17,8 @@ class DroneAgent(ap.Agent):
         self.zones = RejectedZones(self.model.cfg.reject_radius)   # memoria PROPIA
         self.detection = None
         self.estimate = None
+        self.fresh = False                                  # ¿llegó información nueva de la cámara?
+        self.stale_ticks = 0
         self.cmd = None
 
     # 1. PERCIBIR: mensajes de otros agentes + cámara
@@ -24,17 +26,34 @@ class DroneAgent(ap.Agent):
         for msg in self.model.bus.collect(self.state.id):
             apply_message(self.state, self.zones, msg)
 
-        self.detection, self.estimate = None, None
+        self.detection, self.estimate, self.fresh = None, None, False
         if self.model.vision is None or self.state.mode not in ("SEARCH", "VERIFY"):
             return
-        det, est = self.model.vision.observe(self.state)
+        obs = self.model.vision.observe(self.state)
+        if obs is None:                                     # no llegó nada nuevo
+            return
+        det, est = obs
         if det is not None and est is not None and self.zones.contains(est):
             det = None                                      # ya sé que ahí no hay nada
-        self.detection, self.estimate = det, est
+        self.detection, self.estimate, self.fresh = det, est, True
 
     # 2. DECIDIR EL MODO: ¿sigo buscando, verifico, confirmo o descarto?
     def decide_mode(self):
         s = self.state
+        if self.model.vision is None:
+            return
+        if self.fresh:
+            self.stale_ticks = 0
+        elif s.mode == "VERIFY":
+            # Sin datos nuevos no hay nada que decidir... salvo que la visión lleve mucho sin
+            # responder: entonces cuenta como "no vi nada" y el timeout de VERIFY sigue corriendo.
+            self.stale_ticks += 1
+            if self.stale_ticks < self.model.cfg.vision_stale_ticks:
+                return
+        else:
+            self.stale_ticks = 0
+            return
+
         before = None if s.target_pos is None else s.target_pos.copy()
         event = self.model.policy.update(s, self.detection)
 

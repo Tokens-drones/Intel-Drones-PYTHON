@@ -22,6 +22,7 @@ class ControlConfig:
     verify_total_frames: int = 250  # tope de frames en VERIFY (incluye el traslado)
     station_radius: float = 2.0     # m, distancia al punto de verificación para "estar en posición"
     reject_radius: float = 8.0      # m, radio alrededor de un objetivo descartado que se ignora
+    vision_stale_ticks: int = 20    # ticks en VERIFY sin datos de visión antes de contarlos como "no vi nada"
 
     # movimiento en VERIFY y CONVERGE
     verify_height: float = 5.0      # m sobre el objetivo al verificar (+1 m por id)
