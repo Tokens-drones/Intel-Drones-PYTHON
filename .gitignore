@@ -5,6 +5,7 @@ venv/
 .venv/
 .pytest_cache/
 
+
 # Pesos y modelos exportados (generar localmente con export_openvino.py)
 *.pt
 *.onnx
