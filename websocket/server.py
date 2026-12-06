@@ -158,8 +158,13 @@ class Hub:
             await ws.close(code=1008, reason="hello inválido")
             return None
 
-        cid = next(self._ids)
         role = msg["role"]
+        if role == P.CONTROL and any(c.role == P.CONTROL for c in self.clients.values()):
+            # Dos controles mandarían comandos contradictorios a los mismos drones
+            await self._send_error(ws, "ya hay un cliente de control conectado")
+            await ws.close(code=1008, reason="control duplicado")
+            return None
+        cid = next(self._ids)
         name = msg.get("name")
         client = Client(cid, role, name if isinstance(name, str) and name else f"{role}-{cid}", ws)
         # El welcome va ANTES de registrar al cliente: así ningún mensaje reenviado

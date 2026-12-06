@@ -13,6 +13,7 @@ Hay dos tipos de mensaje sobre el WebSocket:
 Ejes como en Unity: Y es arriba (mano izquierda). Unidades: metros, segundos.
 """
 import json
+import math
 import struct
 import time
 
@@ -118,7 +119,12 @@ def decode_frame(data):
 # ---------------------------------------------------------------- validación
 
 def _is_num(x):
-    return isinstance(x, (int, float)) and not isinstance(x, bool)
+    """Número JSON finito. json.loads convierte 1e999 en inf sin pasar por parse_constant."""
+    if isinstance(x, bool):
+        return False
+    if isinstance(x, int):
+        return True
+    return isinstance(x, float) and math.isfinite(x)
 
 
 def _is_int(x):
@@ -161,6 +167,8 @@ def validate(msg):
         for d in msg["drones"]:
             if not isinstance(d, dict) or not _is_int(d.get("id")) or not _is_vec3(d.get("pos")):
                 raise ProtocolError('cada dron en "state" necesita "id" entero y "pos" [x, y, z]')
+            if "vel" in d and not _is_vec3(d["vel"]):
+                raise ProtocolError('"vel" debe ser [vx, vy, vz]')
             if "mode" in d and (not isinstance(d["mode"], str) or d["mode"] not in DRONE_MODES):
                 raise ProtocolError(f'modo de dron inválido "{d["mode"]}"; usa auto o manual')
         _check_unique_ids(msg["drones"], kind)
@@ -191,6 +199,11 @@ def validate(msg):
                     or not isinstance(d.get("bounding_box"), (list, tuple)) or len(d["bounding_box"]) != 4
                     or not all(_is_num(x) for x in d["bounding_box"])):
                 raise ProtocolError('cada detección necesita "confidence" y "bounding_box" [x1, y1, x2, y2]')
+            if not 0.0 <= d["confidence"] <= 1.0:
+                raise ProtocolError('"confidence" debe estar entre 0 y 1')
+            x1, y1, x2, y2 = d["bounding_box"]
+            if not (x1 < x2 and y1 < y2):
+                raise ProtocolError('"bounding_box" debe cumplir x1 < x2 y y1 < y2')
     return msg
 
 
