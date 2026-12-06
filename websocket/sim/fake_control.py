@@ -70,8 +70,8 @@ class FakeControl:
                 self.tick += 1
                 await hub.send(P.command(cmds, tick=self.tick))
 
-    async def run(self, url, stop):
-        async with HubClient(P.CONTROL, url, name="fake-control") as hub:
+    async def run(self, url, stop, reconnect=False):
+        async with HubClient(P.CONTROL, url, name="fake-control", reconnect=reconnect) as hub:
             await run_until_stop(stop, [self.listen(hub, stop), self.send_commands(hub, stop)], log)
 
 
@@ -79,7 +79,7 @@ async def _main(args):
     stop = asyncio.Event()
     ctl = FakeControl(args.hz)
     try:
-        await ctl.run(args.url, stop)
+        await ctl.run(args.url, stop, reconnect=True)
     finally:
         log.info("resumen %s, comandos enviados %d", ctl.received, ctl.tick)
 

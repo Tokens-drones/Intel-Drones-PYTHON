@@ -40,7 +40,8 @@ def main():
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     try:
-        asyncio.run(vision_node.run(FakeDetector(args.latency_ms, args.hit_rate), args.url, args.name))
+        asyncio.run(vision_node.run(FakeDetector(args.latency_ms, args.hit_rate), args.url, args.name,
+                                    reconnect=True))
     except KeyboardInterrupt:
         pass
 

@@ -57,9 +57,10 @@ def decode_jpeg(image_bytes):
     return cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
 
 
-async def run(detector, url, name="vision", stop=None):
-    """Loop principal. `stop` (asyncio.Event) permite detenerlo desde demo.py o tests."""
-    async with HubClient(P.VISION, url, name=name) as hub:
+async def run(detector, url, name="vision", stop=None, reconnect=False):
+    """Loop principal. `stop` (asyncio.Event) permite detenerlo desde demo.py o tests.
+    Con reconnect=True espera al hub y se reconecta solo si se cae."""
+    async with HubClient(P.VISION, url, name=name, reconnect=reconnect) as hub:
         log.info("conectado como %s (id %s)", name, hub.client_id)
         while stop is None or not stop.is_set():
             try:
@@ -121,7 +122,7 @@ def main():
     # El detector carga el modelo con rutas relativas a nodo_vision/
     import os
     os.chdir(vision_dir)
-    asyncio.run(run(VisionDetector(), args.url))
+    asyncio.run(run(VisionDetector(), args.url, reconnect=True))
 
 
 if __name__ == "__main__":
