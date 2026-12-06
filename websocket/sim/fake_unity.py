@@ -3,6 +3,8 @@
 - Manda el estado de los drones ("state") a `--state-hz`.
 - Manda un frame JPEG por dron a `--fps` (con la pose de la cámara en la cabecera).
 - Aplica los comandos de velocidad que llegan de control e integra las posiciones.
+  Si a un dron en auto no le llega comando en `COMMAND_TIMEOUT_S`, se queda flotando
+  (así se debe comportar Unity si control se cae).
 - Imprime las detecciones que recibe y la latencia captura -> detección.
 
 Correr desde la carpeta websocket/:
@@ -28,6 +30,8 @@ except ImportError:
 # JPEG mínimo de relleno si no hay OpenCV (el detector falso no lo decodifica)
 PLACEHOLDER_JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64 + b"\xff\xd9"
 
+COMMAND_TIMEOUT_S = 0.5     # sin órdenes de control por más de esto, el dron frena
+
 
 def render_jpeg(drone_id, frame_id, width, height, quality=80):
     """Imagen sintética: fondo con el número de dron y un rectángulo que se mueve."""
@@ -49,6 +53,7 @@ class FakeUnity:
         self.drones = [{"id": i, "pos": [10.0 * i, 10.0 + 4 * i, 0.0], "vel": [0.0, 0.0, 0.0],
                         "mode": "manual" if i in manual else "auto"} for i in range(n_drones)]
         self.frame_ids = [0] * n_drones
+        self.last_command_ms = {}    # id -> cuándo llegó su último comando (reloj monótono)
         self.t = 0.0
         self.latencies_ms = []       # captura del frame -> detección de vuelta en Unity
         self.received = {"detections": 0, "command": 0, "mission": 0}
@@ -58,11 +63,19 @@ class FakeUnity:
     async def send_state(self, hub, stop):
         dt = 1.0 / self.state_hz
         while not stop.is_set():
-            for d in self.drones:
-                d["pos"] = [p + v * dt for p, v in zip(d["pos"], d["vel"])]
+            self.integrate(dt)
             self.t += dt
             await hub.send(P.state(round(self.t, 3), self.drones))
             await asyncio.sleep(dt)
+
+    def integrate(self, dt):
+        """Mueve los drones con su velocidad. Un dron en auto sin órdenes recientes flota."""
+        now = P.mono_ms()
+        for d in self.drones:
+            last = self.last_command_ms.get(d["id"])
+            if d["mode"] == "auto" and (last is None or now - last > COMMAND_TIMEOUT_S * 1000):
+                d["vel"] = [0.0, 0.0, 0.0]          # control no responde: flotar
+            d["pos"] = [p + v * dt for p, v in zip(d["pos"], d["vel"])]
 
     async def send_frames(self, hub, stop):
         period = 1.0 / (self.fps * len(self.drones))   # frames repartidos en el tiempo
@@ -111,6 +124,7 @@ class FakeUnity:
             d = by_id.get(c["id"])
             if d is not None and d["mode"] == "auto":   # en manual manda el joystick
                 d["vel"] = list(c["velocity"])
+                self.last_command_ms[d["id"]] = P.mono_ms()
 
     def summary(self):
         lat = sorted(self.latencies_ms)
@@ -120,8 +134,8 @@ class FakeUnity:
             out["capture_to_detection_ms_p95"] = round(lat[int(0.95 * (len(lat) - 1))], 1)
         return out
 
-    async def run(self, url, stop):
-        async with HubClient(P.UNITY, url, name="fake-unity") as hub:
+    async def run(self, url, stop, reconnect=False):
+        async with HubClient(P.UNITY, url, name="fake-unity", reconnect=reconnect) as hub:
             await run_until_stop(stop, [c(hub, stop) for c in
                                         (self.send_state, self.send_frames, self.listen)], log)
 
@@ -132,7 +146,7 @@ async def _main(args):
     if args.duration:
         asyncio.get_running_loop().call_later(args.duration, stop.set)
     try:
-        await sim.run(args.url, stop)
+        await sim.run(args.url, stop, reconnect=True)
     finally:
         log.info("resumen %s", sim.summary())
 
