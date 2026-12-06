@@ -30,14 +30,15 @@ state │    │ command            │   HUB   │      detections     │
 | Reparto de frames entre varios clientes de visión | Implementado y probado |
 | Pose de cámara del frame pegada a las detecciones | Implementado y probado |
 | Métricas: latencia de visión (promedio y p95), frames descartados, timeouts | Implementado |
-| Cliente Python reutilizable (`client.py`) | Implementado y probado |
+| Cliente Python reutilizable (`client.py`), con reconexión automática opcional | Implementado y probado |
 | Simuladores: Unity, visión y control falsos (`sim/`) | Implementado y probado |
 | Monitor web en vivo (`monitor.html`): mapa, detecciones, latencia, enviar misión | Implementado; probado a mano en el navegador |
 | Nodo de visión conectado al hub (`vision_node.py`) | Implementado; probado solo con el detector falso |
-| Pruebas automáticas (64) | Implementado |
-| Cliente C# para Unity | **Pendiente** |
-| Conectar `control_central` (SwarmModel) al hub | **Pendiente** |
-| Probar `vision_node.py` con el modelo YOLO/OpenVINO real | **Pendiente** |
+| Validación estricta: números finitos, rangos de detección, versión del protocolo, 4 MiB por mensaje, un solo control | Implementado y probado |
+| Pruebas automáticas (81) | Implementado |
+| Cliente C# para Unity | **Pendiente** (Unity) |
+| Conectar `control_central` (SwarmModel) al hub | **Pendiente** (control) |
+| Probar `vision_node.py` con el modelo YOLO/OpenVINO real | **Pendiente** (visión) |
 
 ## Cómo ejecutarlo
 
@@ -54,13 +55,19 @@ Por separado, como se correrá con los módulos reales (una terminal cada uno, d
 `websocket/`):
 
 ```bash
-python server.py                                   # hub en ws://0.0.0.0:8766
+python server.py                                   # hub en ws://127.0.0.1:8766 (solo esta computadora)
 python -m sim.fake_vision                          # o: python vision_node.py (modelo real)
 python -m sim.fake_control
 python -m sim.fake_unity --drones 3 --fps 5 --manual 2
 ```
 
-Si Unity corre en otra computadora, se conecta a `ws://<IP de la máquina del hub>:8766`.
+Si Unity u otro módulo corre en otra computadora, arranca el hub con
+`python server.py --host 0.0.0.0` y conéctalo a `ws://<IP de la máquina del hub>:8766`.
+Por defecto el hub solo acepta conexiones de su propia computadora porque no tiene
+contraseña: cualquiera en la red que se conecte como `control` podría mandar velocidades.
+
+`vision_node.py` y los simuladores (corridos por separado) **esperan al hub y se
+reconectan solos** si se reinicia, así que no importa en qué orden se arranquen.
 
 ### Ver el hub funcionando (monitor web)
 
@@ -96,7 +103,16 @@ hub cierra la conexión.
 {"type": "welcome", "client_id": 3, "role": "unity", "version": 1}
 ```
 
-Roles: `unity`, `vision`, `control`, `monitor` (solo escucha; recibe también `stats`).
+Roles: `unity`, `vision`, `control`, `monitor`. El monitor recibe todo menos los frames
+(y también `stats`); lo único que puede mandar es `mission`, para que la persona que
+opera la demo cargue la descripción de Intel desde `monitor.html`.
+
+- `version` es opcional; si viene y no es la del hub (hoy `1`), el hub responde `error`
+  y cierra la conexión.
+- Solo puede haber **un** cliente `control` a la vez: dos mandarían órdenes
+  contradictorias a los mismos drones. El segundo recibe `error` y se cierra. Si el
+  primero se cayó sin cerrar (red caída), el hub lo nota con el ping en ~40 s; un
+  `HubClient(..., reconnect=True)` reintenta solo hasta entonces.
 
 ### 2. Ruteo
 
@@ -113,9 +129,12 @@ Roles: `unity`, `vision`, `control`, `monitor` (solo escucha; recibe también `s
 Si un rol manda algo que no le toca (por ejemplo visión manda `command`), el hub
 responde `error` y no lo reenvía. Un mensaje inválido **no** cierra la conexión.
 `drone_id`, `frame_id` y los `id` de dron deben ser enteros (sin repetir dentro de un
-mismo `state` o `command`), `t` debe ser número, y `width`/`height` del frame van juntos
-y son enteros positivos. `NaN` e `Infinity` no se aceptan (no son JSON válido y los
-parsers de C# fallan con ellos).
+mismo `state` o `command`), `t` debe ser número, `vel` (si viene) un vector `[x, y, z]`,
+y `width`/`height` del frame van juntos y son enteros positivos. En `detections`,
+`confidence` va de 0 a 1 y la caja cumple `x1 < x2` y `y1 < y2`. Los números deben ser
+finitos: `NaN`, `Infinity` y valores como `1e999` no se aceptan (no son JSON válido y
+los parsers de C# fallan con ellos). Un mensaje de más de **4 MiB** cierra la conexión
+de quien lo mandó (un frame de 640×480 pesa ~50 KB).
 
 ### 3. Mensajes
 
@@ -131,6 +150,8 @@ parsers de C# fallan con ellos).
 // por tick, porque si control se reinicia vuelve a empezar en 1.
 // Unity no aplica comandos a drones en "manual": su velocidad la da el joystick (cero si
 // nadie lo mueve). Al pasar de "manual" a "auto", Unity usa el siguiente comando.
+// Si a un dron en "auto" no le llega comando en ~0.5 s (control caído), Unity lo deja
+// flotando en su lugar en vez de seguir con la última velocidad. Así lo hace el Unity falso.
 {"type": "command", "tick": 431, "drones": [{"id": 0, "velocity": [1.0, 0.0, 2.0]}]}
 
 // vision -> control y unity. El hub le agrega "frame" (cabecera del frame original,
@@ -229,6 +250,8 @@ websocket/
     ├── test_protocol.py
     ├── test_hub.py
     ├── test_clients.py
+    ├── test_review_fixes.py   # arreglos de la revisión del PR
+    ├── test_hardening.py      # versión, tamaño máximo, reconexión, watchdog
     └── test_end_to_end.py
 ```
 
@@ -236,31 +259,24 @@ websocket/
 
 ### Por acordar con el equipo
 
-- [ ] **Valeria (Unity):** resolución y FPS de cada cámara; si manda `cam_pos`/`cam_rot`/`fov`
-  con cada frame (propuesta de este protocolo) o calcula ella el punto 3D con un raycast.
-- [ ] **Valeria / Abraham:** quién escribe el cliente C# (`ClientWebSocket` de .NET o el
-  paquete NativeWebSocket) y cómo se envían los frames desde un `RenderTexture`.
-- [ ] **Santiago / Abraham (visión):** usar `vision_node.py` en lugar de
-  `nodo_vision/vision_server.py` (ese archivo llama a `detect_target_person`, que no existe;
-  el método real es `detect_candidates`).
-- [ ] **Jazmín (control):** confirmar `state` / `command` (son los del README de
-  `control_central`) y que control se conecte como cliente con `HubClient`.
-- [ ] **Todos:** ¿todo corre en la misma computadora o en varias? (define host/IP).
+Lo que falta para correr todo junto está en los otros módulos; el hub ya está listo:
 
-### Código
-
-- [ ] Cliente C# para Unity.
-- [ ] Adaptador `control_central` ↔ hub: llenar `DroneState` con `state`, pasar
-  `detections` a los agentes y mandar `command` con sus velocidades.
-- [ ] Probar `vision_node.py` con el modelo exportado y medir latencia real.
-- [ ] Teleoperación: hoy Unity reporta `mode: "manual"`; falta definir si el joystick vive
-  en Unity (recomendado) o manda comandos por el hub.
+- [ ] **Unity (Valeria):** cliente C# que mande `state` y frames con `cam_pos`/`cam_rot`/`fov`,
+  aplique `command` (con el watchdog de 0.5 s) y deje los drones en `manual` con joystick.
+  Resolución y FPS de cada cámara (propuesta: 640×480 a 5 FPS).
+- [ ] **Visión (Santiago):** correr `vision_node.py` con el modelo exportado (reemplaza a
+  `nodo_vision/vision_server.py`, que llama a `detect_target_person`, un método que no
+  existe) y medir la latencia real.
+- [ ] **Control (Jazmín):** conectar el SwarmModel como cliente `control` con
+  `HubClient(..., reconnect=True)`; `state` y `command` ya están confirmados.
+- [ ] **Todos:** ¿todo corre en la misma computadora o en varias? (define `--host`).
 
 ## Limitaciones conocidas
 
 - Sin autenticación ni cifrado (`ws://`): pensado para una red local de laboratorio.
-- La latencia se mide con el reloj de pared de cada proceso; entre computadoras distintas
-  hay que sincronizar relojes o medir solo ida y vuelta (`vision_rtt_ms`).
+- La latencia entre procesos (`ts`) se mide con el reloj de pared; entre computadoras
+  distintas hay que sincronizar relojes o medir solo ida y vuelta (`vision_rtt_ms`). Las
+  edades y timeouts internos del hub usan un reloj monótono, que no salta si cambia la hora.
 - Si un cliente de visión se desconecta con un frame en vuelo, ese frame se pierde (el
   siguiente frame de ese dron lo reemplaza).
 - Si el detector lanza una excepción con un frame, `vision_node.py` lo registra y responde

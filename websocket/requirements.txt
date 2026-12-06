@@ -1,5 +1,6 @@
-websockets>=13.0
-numpy>=1.26.0
-pytest>=8.0
+# Versiones probadas: websockets 17.4, numpy 2.5, pytest 9.2, opencv-python 5.1
+websockets>=13.0,<18
+numpy>=1.26.0,<3
+pytest>=8.0,<10
 # Opcional: el Unity falso dibuja frames JPEG reales y vision_node.py los decodifica
-opencv-python>=4.10.0
+opencv-python>=4.10.0,<6
