@@ -17,7 +17,8 @@ que espera más de `max_frame_age` se descarta (su pose de cámara ya no sirve).
 clientes de visión conectados, los frames se reparten entre los que estén libres.
 
 Uso:
-    python server.py                    # escucha en 0.0.0.0:8766
+    python server.py                    # solo esta computadora (127.0.0.1:8766)
+    python server.py --host 0.0.0.0     # acepta a Unity/visión/control de otras computadoras
     python server.py --port 9000 --stats-every 2
 """
 import argparse
@@ -158,6 +159,12 @@ class Hub:
             await ws.close(code=1008, reason="hello inválido")
             return None
 
+        version = msg.get("version", P.PROTOCOL_VERSION)
+        if version != P.PROTOCOL_VERSION:
+            await self._send_error(ws, f"versión de protocolo {version!r} no soportada; "
+                                       f"el hub usa la {P.PROTOCOL_VERSION}")
+            await ws.close(code=1008, reason="versión incompatible")
+            return None
         role = msg["role"]
         if role == P.CONTROL and any(c.role == P.CONTROL for c in self.clients.values()):
             # Dos controles mandarían comandos contradictorios a los mismos drones
@@ -221,7 +228,7 @@ class Hub:
             self.stats.stale_detections += 1
             return
         del self.in_flight[client.ws]
-        rtt = P.now_ms() - flight.sent_ms
+        rtt = P.mono_ms() - flight.sent_ms
         self.stats.vision_rtt_ms.append(rtt)
         msg["vision_rtt_ms"] = round(rtt, 2)
         self._dispatch_frames()
@@ -235,12 +242,12 @@ class Hub:
         self.stats.frames_in += 1
         if header["drone_id"] in self.pending:
             self.stats.frames_dropped += 1
-        self.pending[header["drone_id"]] = (P.now_ms(), header, raw)
+        self.pending[header["drone_id"]] = (P.mono_ms(), header, raw)
         self._dispatch_frames()
 
     def _dispatch_frames(self):
         """Manda frames pendientes a los clientes de visión libres (el más viejo primero)."""
-        now = P.now_ms()
+        now = P.mono_ms()
         for drone_id in [d for d, (t, _, _) in self.pending.items() if now - t > self.max_frame_age_ms]:
             del self.pending[drone_id]          # pose de cámara demasiado vieja para servir
             self.stats.frames_expired += 1
@@ -312,15 +319,16 @@ def _write_buffer_size(ws):
         return 0
 
 
-async def start(hub, host="0.0.0.0", port=P.DEFAULT_PORT):
+async def start(hub, host="127.0.0.1", port=P.DEFAULT_PORT):
     """Arranca el servidor y lo regresa (para usarlo desde tests o demo.py)."""
-    return await serve(hub.handler, host, port, max_size=16 * 1024 * 1024,
+    return await serve(hub.handler, host, port, max_size=P.MAX_MESSAGE_BYTES,
                        ping_interval=20, ping_timeout=20)
 
 
 async def main():
     ap = argparse.ArgumentParser(description="Hub WebSocket del enjambre de drones")
-    ap.add_argument("--host", default="0.0.0.0", help="0.0.0.0 acepta conexiones de otras máquinas")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="127.0.0.1 = solo esta computadora; 0.0.0.0 = también otras de la red")
     ap.add_argument("--port", type=int, default=P.DEFAULT_PORT)
     ap.add_argument("--vision-timeout", type=float, default=2.0,
                     help="segundos sin respuesta de visión antes de mandarle otro frame")
@@ -333,6 +341,10 @@ async def main():
     hub = Hub(vision_timeout=args.vision_timeout, max_frame_age=args.max_frame_age)
     server = await start(hub, args.host, args.port)
     log.info("hub escuchando en ws://%s:%d", args.host, args.port)
+    if args.host in ("127.0.0.1", "localhost"):
+        log.info("solo acepta clientes de esta computadora; si Unity u otro módulo corre en "
+                 "otra, arranca con --host 0.0.0.0 y conéctalo a ws://<IP de esta máquina>:%d",
+                 args.port)
     async with server:
         await hub.report_stats(args.stats_every)
 

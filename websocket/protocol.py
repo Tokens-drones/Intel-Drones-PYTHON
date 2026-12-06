@@ -19,6 +19,9 @@ import time
 
 PROTOCOL_VERSION = 1
 DEFAULT_PORT = 8766
+# Tamaño máximo de un mensaje. Un frame JPEG de 640x480 pesa ~50 KB y uno de 1920x1080
+# ~500 KB; 4 MiB deja margen sin dejar que un cliente mande cualquier cosa.
+MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 
 # Roles que puede declarar un cliente en el "hello"
 UNITY = "unity"        # simulación: manda frames y estado, recibe comandos
@@ -58,8 +61,14 @@ class ProtocolError(ValueError):
 
 
 def now_ms():
-    """Reloj de pared en milisegundos, para medir latencia entre procesos."""
+    """Reloj de pared en milisegundos, para medir latencia entre procesos ("ts")."""
     return time.time() * 1000.0
+
+
+def mono_ms():
+    """Reloj monótono en milisegundos, para edades y timeouts dentro de un proceso.
+    No salta si alguien cambia la hora de la computadora (el reloj de pared sí)."""
+    return time.monotonic() * 1000.0
 
 
 # ---------------------------------------------------------------- JSON
