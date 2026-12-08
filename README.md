@@ -4,21 +4,76 @@ Sistema multiagente descentralizado para búsqueda y rescate autónomo mediante 
 
 ---
 
+## Estado del proyecto
+
+| Entregable | Responsable | Estado |
+|---|---|---|
+| Gemelo digital fotorealista en Unity | Valeria Castellanos, Abraham Olivas | **Pendiente de integrar** (no está en este repo todavía) |
+| Control manual del dron (joystick o teclado) | Unity | **Pendiente**; el control central ya respeta el modo `manual` y no manda órdenes a ese dron |
+| Swarm de 3 drones: separación, división del espacio, navegación 3D con A\* | Jazmín | **Implementado y probado en simulación** (`control_central/`) y conectado al hub (`control_node.py`, probado con el Unity falso); falta probarlo con Unity real |
+| Detección con YOLO + OpenVINO (caja, clase, confianza) | Santiago | Detector y benchmark en `nodo_vision/`; conexión al hub en `websocket/vision_node.py` (probada solo con detector falso) |
+| Si la confianza es baja, el dron revisa el objeto | Jazmín | **Implementado y probado en simulación** (modos `VERIFY` y `CONVERGE`, descarte de señuelos) |
+| Métricas PyTorch vs OpenVINO con `benchmark_app`, ~1000 inferencias, tabla comparativa | Santiago | Hay benchmark con Ultralytics (300 frames × 5 corridas, hardware indicado) en `nodo_vision/benchmarks/results/RESULTADOS.md`; **falta** correr `benchmark_app` y llegar a ~1000 inferencias |
+| Comunicación WebSocket Unity ↔ visión ↔ control | Ricardo Becerra, Abraham Olivas | Hub, protocolo, simuladores y monitor web **implementados y probados** (`websocket/`); falta el cliente C# de Unity |
+| Documentar avances en GitHub con tags en los commits | Todos | En curso (`modulo/tipo: mensaje`) |
+
+---
+
 ## Estructura del Repositorio
 
 ```text
 Intel-Drones-CV/
-├── nodo_control/               # Lógica multiagente y toma de decisiones (AgentPy)
+├── control_central/            # Swarm de 3 drones con agentes AgentPy (ver control_central/README.md)
+│   ├── drone_agent.py          # Un dron como agente: percibe, decide el modo, decide el movimiento, actúa
+│   ├── verification.py         # Verificación de detecciones dudosas (VERIFY / CONVERGE)
+│   ├── pathfinding.py          # A* en 3D que rodea edificios
+│   ├── geolocation.py          # De la caja 2D del detector a un punto 3D
+│   ├── control_adapter.py      # Une los mensajes del hub con los agentes
+│   ├── control_node.py         # Proceso que se conecta al hub WebSocket
+│   └── tests/                  # 116 pruebas
 ├── nodo_vision/                # Módulo de visión computacional (YOLO + OpenVINO)
 │   ├── config.py               # Parámetros del modelo, dispositivo y umbral de confianza
 │   ├── detector.py             # Clase VisionDetector (inferencia OpenVINO)
 │   ├── export_openvino.py      # Script único para exportar y cuantizar el modelo
 │   ├── requirements.txt        # Dependencias de Python para el nodo de visión
-│   └── vision_server.py        # Cliente WebSocket base para conectar con el servidor central
+│   ├── vision_server.py        # Cliente WebSocket base (el nodo conectado al hub es websocket/vision_node.py)
+│   └── benchmarks/             # PyTorch vs OpenVINO FP32/FP16/INT8 (resultados en results/RESULTADOS.md)
 ├── websocket/                  # Hub WebSocket: protocolo, servidor, clientes y simuladores (ver websocket/README.md)
 ├── .gitignore                  # Excluye pesos pesados (*.pt, *_openvino_model/)
 └── README.md
 ```
+
+---
+
+## Cómo probar cada parte
+
+Cada carpeta tiene su propio entorno y su propio README. Desde la raíz del repo:
+
+```bash
+# Control central: simulación del swarm con visión falsa y 116 pruebas
+cd control_central && pip install -r requirements.txt
+python3 main.py
+python3 -m pytest -q
+
+# Hub WebSocket: pruebas y demo con Unity, visión y control falsos
+cd ../websocket && pip install -r requirements.txt
+python3 -m pytest -q
+python3 demo.py --seconds 10
+```
+
+Cada módulo se prueba por separado, sin Unity y sin el modelo.
+
+### Todo junto (hub + control + Unity falso)
+
+Tres terminales, en este orden:
+
+```bash
+(cd websocket && python3 server.py)                 # 1. hub en ws://127.0.0.1:8766
+(cd control_central && python3 control_node.py)     # 2. control central conectado al hub
+(cd websocket && python3 -m sim.fake_unity)         # 3. Unity falso (se reemplaza por Unity real)
+```
+
+Para ver los drones en vivo hay un monitor web (`websocket/monitor.html`); cómo abrirlo está en `websocket/README.md`.
 
 ---
 
@@ -81,3 +136,5 @@ El nodo expone la clase `VisionDetector` en `detector.py`:
       }
     ]
   }
+  ```
+
