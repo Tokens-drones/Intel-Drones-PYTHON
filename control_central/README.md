@@ -25,8 +25,8 @@ dudosas y convergen al objetivo confirmado. Se puede probar completo **sin Unity
 | De caja 2D del detector a punto 3D en el suelo (`geolocation.py`) | Implementado y probado |
 | Adaptador que une los mensajes del hub con los agentes (`control_adapter.py`) | Implementado y probado con un mundo simulado |
 | Simulación offline con gráfica de trayectorias | Implementado |
-| Pruebas automáticas (112 en esta carpeta) | Implementado |
-| Proceso de red que se conecta al hub (`control_node.py`) | **En el siguiente PR** (necesita `websocket/` en `main`) |
+| Proceso de red que se conecta al hub (`control_node.py`), con reconexión automática | Implementado; probado con el hub real y el Unity falso de `websocket/` |
+| Pruebas automáticas (116 en esta carpeta) | Implementado |
 | Probado con Unity real | **Pendiente** (depende de Unity) |
 | Probado con el detector real (YOLO/OpenVINO) | **Pendiente** (hoy hay visión falsa y un mundo simulado) |
 
@@ -54,6 +54,7 @@ control_central/
 ├── fake_vision.py     # Visión simulada (para pruebas y main.py)
 ├── hub_vision.py      # Visión real: mismas llamadas que fake_vision, alimentada por el hub
 ├── control_adapter.py # Une mensajes del hub (state, detections) con los agentes y devuelve órdenes
+├── control_node.py    # Proceso que se conecta al hub (WebSocket) y corre el adaptador a 10 Hz
 ├── sim_physics.py     # Integración de posiciones (solo simulación offline)
 ├── swarm_model.py     # Modelo AgentPy: crea los agentes y ejecuta cada tick
 ├── main.py            # Ejecuta la simulación y grafica trayectorias
@@ -64,6 +65,7 @@ control_central/
     ├── test_scenarios.py        test_robustness.py     test_communication.py
     ├── test_obstacles.py        test_pathfinding.py    test_navigation.py
     ├── test_geolocation.py      test_hub_vision.py     test_control_adapter.py
+    ├── test_control_node.py     # con red real: hub + Unity falso + este nodo
     └── world_sim.py             # mundo simulado (drones, cámara, detector) para probar el adaptador
 ```
 
@@ -84,6 +86,22 @@ pip install -r requirements.txt
 python3 main.py                  # simulación + gráfica
 python3 -m pytest -q             # pruebas (correrlas desde control_central/)
 ```
+
+Para conectarlo al hub (una terminal cada uno; el hub y el Unity falso son de `websocket/`):
+
+```bash
+# terminal 1, desde websocket/
+python3 server.py
+# terminal 2, desde control_central/
+python3 control_node.py --width 90 --depth 60            # --url ws://127.0.0.1:8766 por defecto
+# terminal 3, desde websocket/ (o Unity)
+python3 -m sim.fake_unity
+```
+
+Opciones de `control_node.py`: `--url`, `--hz` (10), `--width`, `--depth`, `--origin-x`,
+`--origin-z` y `--obstacles archivo.json`. Usa `HubClient("control", url, reconnect=True)`: si
+el hub no está, espera; si se cae, se reconecta solo. Solo puede haber un control a la vez;
+si se cayó uno sin cerrar, el nuevo reintenta hasta que el hub lo detecta (unos 40 s).
 
 `main.py` imprime la distancia mínima entre drones, los modos finales, cuántos mensajes
 envió cada tipo y en qué tiempo convergieron. En `main.py` se puede cambiar `max_conf`
@@ -262,15 +280,13 @@ WebSocket.
 - [ ] **`plane_y` desde Unity:** hoy el suelo es `y = 0` fijo; con terreno irregular la
   posición 3D del objetivo tendría error.
 - [ ] **Planeación en otro hilo:** si con los edificios reales un tick supera ~100 ms,
-  mover A\* a `asyncio.to_thread` en `control_node.py`.
+  mover A\* a `asyncio.to_thread` en `control_node.py` (con 2 edificios el peor tick fue 23 ms).
 - [ ] Probar el bus de mensajes con latencia mayor a un tick.
 
-### 3. Siguiente PR
+### 3. Siguiente paso
 
-- [ ] `control_node.py`: proceso que se conecta al hub con
-  `HubClient("control", url, reconnect=True)`, corre el ciclo del adaptador y manda las
-  órdenes. Opciones previstas: `--url --hz --width --depth --origin-x --origin-z --obstacles`.
-- [ ] Pruebas con un hub real, y después con Unity y con el detector real.
+- [ ] Probar con Unity real y con el detector real (`websocket/vision_node.py` + YOLO/OpenVINO).
+- [ ] Recalibrar umbrales de confianza y tiempos con la latencia real del detector.
 
 ## Limitaciones conocidas
 
@@ -289,7 +305,7 @@ WebSocket.
   caja mayor y el dron lo rodea con más holgura de la necesaria.
 - Los tiempos de verificación (3 s en posición, 25 s en total) y de visión muda (2 s) son
   valores de arranque.
-- Todavía no hay pruebas con Unity real ni con el detector real.
+- Todavía no hay pruebas con Unity real ni con el detector real: `control_node.py` solo se probó con el Unity falso.
 
 ## Para quien continúe el desarrollo
 
