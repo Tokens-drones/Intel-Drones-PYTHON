@@ -117,6 +117,16 @@ class GridPlanner:
             return Path([g], float(np.linalg.norm(g - a)), "direct")
 
         s, e = self._index(a), self._index(g)
+
+        start_moved = False
+        if not self._free_voxel(s):
+            # El dron quedó dentro del margen de un obstáculo (lo empujó la separación, o la
+            # estimación de posición tiene ruido): se sale por el vóxel libre más cercano.
+            s = self._nearest_free(s, a, radius=math.ceil(self.margin / self.voxel) + 3)
+            if s is None:
+                return None
+            start_moved = True
+
         exact_goal = self.point_free(g)           # el punto es libre aunque su vóxel (conservador) no lo sea
         snapped = False
         if not self._free_voxel(e):
@@ -139,7 +149,7 @@ class GridPlanner:
             final, snapped = end_center, True     # la meta estaba dentro de un obstáculo
         if snapped and not snap_goal:
             return None
-        pts = [a] + centers[1:-1] + [final]
+        pts = [a] + (centers[:-1] if start_moved else centers[1:-1]) + [final]
         if smooth:
             out, i = [], 0
             while i < len(pts) - 1:

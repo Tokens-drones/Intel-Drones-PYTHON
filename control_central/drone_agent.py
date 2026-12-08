@@ -18,7 +18,7 @@ class DroneAgent(ap.Agent):
         self.detection = None
         self.estimate = None
         self.fresh = False                                  # ¿llegó información nueva de la cámara?
-        self.stale_ticks = 0
+        self.last_fresh = 0.0                               # instante del último dato de la cámara
         self.cmd = None
 
     # 1. PERCIBIR: mensajes de otros agentes + cámara
@@ -42,21 +42,23 @@ class DroneAgent(ap.Agent):
         s = self.state
         if self.model.vision is None:
             return
+        
+        now = self.model.now
+        
         if self.fresh:
-            self.stale_ticks = 0
+            self.last_fresh = now
         elif s.mode == "VERIFY":
             # Sin datos nuevos no hay nada que decidir... salvo que la visión lleve mucho sin
             # responder: entonces cuenta como "no vi nada" y el timeout de VERIFY sigue corriendo.
-            self.stale_ticks += 1
-            if self.stale_ticks < self.model.cfg.vision_stale_ticks:
+            if now - self.last_fresh < self.model.cfg.vision_stale_s:
                 return
         else:
-            self.stale_ticks = 0
+            self.last_fresh = now
             return
-
+        
         before = None if s.target_pos is None else s.target_pos.copy()
-        event = self.model.policy.update(s, self.detection)
-
+        event = self.model.policy.update(s, self.detection, now)
+        
         # sin posición 3D (estimate None) el dron no puede ir al objetivo
         if self.detection is not None and self.estimate is not None and s.mode in ("VERIFY", "CONVERGE"):
             s.target_pos = np.array(self.estimate, dtype=float)

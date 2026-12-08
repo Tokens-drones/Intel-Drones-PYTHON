@@ -70,3 +70,31 @@ def segment_hits_box(a, b, box):
 
 def segment_clear(a, b, boxes):
     return not any(segment_hits_box(a, b, box) for box in boxes)
+
+def outward_normal(p, box):
+    """Vector unitario que sale de la caja por el punto p (si p está dentro, por la cara más cercana)."""
+    p = np.asarray(p, dtype=float)
+    lo, hi = np.array(box.lo), np.array(box.hi)
+    outside = p - np.clip(p, lo, hi)
+    n = np.linalg.norm(outside)
+    if n > 1e-9:
+        return outside / n
+    gaps = np.concatenate([p - lo, hi - p])           # distancia a cada una de las 6 caras
+    k = int(np.argmin(gaps))
+    out = np.zeros(3)
+    out[k % 3] = -1.0 if k < 3 else 1.0
+    return out
+
+
+def slide_along(p, v, boxes):
+    """Quita de v la parte que empuja al punto p contra alguna de las cajas (p debe estar a
+    punto de tocarlas o dentro). Lo que queda es movimiento paralelo a la superficie."""
+    v = np.asarray(v, dtype=float).copy()
+    for box in boxes:
+        if not box.contains(p):
+            continue
+        n = outward_normal(p, box)
+        into = float(np.dot(v, n))
+        if into < 0.0:
+            v -= into * n
+    return v

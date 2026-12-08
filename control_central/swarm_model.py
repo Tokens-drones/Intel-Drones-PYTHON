@@ -35,6 +35,7 @@ class SwarmModel(ap.Model):
         self.bus = MessageBus()
         self.vision = self.build_vision()
         self.history, self.mode_history = [], []
+        self.now = 0.0          # segundos; offline avanza cfg.dt por paso, en vivo lo fija el adaptador
 
         origin = tuple(self.p.get("origin", (0.0, 0.0)))
         self.agents = ap.AgentList(self, self.p.n_drones, DroneAgent)
@@ -60,5 +61,6 @@ class SwarmModel(ap.Model):
             return
         states = [a.state for a in self.agents]
         integrate(states, self.cfg.dt)           # SOLO simulación offline
+        self.now += self.cfg.dt
         self.history.append(np.array([s.pos for s in states]))
         self.mode_history.append([s.mode for s in states])

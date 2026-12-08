@@ -142,15 +142,15 @@ def test_detections_without_pose_cannot_confirm_a_target():
     assert adapter.vision.dropped_no_pose > 0
 
 
-def _run_until_vision_dies_in_verify(stale_ticks, steps_after=700):
+def _run_until_vision_dies_in_verify(stale_s, steps_after=700):
     """Corre con un señuelo; en cuanto un dron entra a VERIFY la visión deja de responder."""
     clock = Clock()
     adapter = ControlAdapter(width=90, depth=60, clock=clock)
     world = WorldSim(IDS, STARTS, target=TARGET, max_conf=0.5)
-    if stale_ticks is not None:
+    if stale_s is not None:
         from control_config import ControlConfig
         adapter.on_state(world.state_msg())                           # crea el modelo
-        adapter.model.cfg = ControlConfig(vision_stale_ticks=stale_ticks)
+        adapter.model.cfg = ControlConfig(vision_stale_s=stale_s)
     vision_alive, verify_started, modes_late = True, None, []
     for k in range(2500):
         adapter.on_state(world.state_msg())
@@ -169,13 +169,13 @@ def _run_until_vision_dies_in_verify(stale_ticks, steps_after=700):
 
 
 def test_a_silent_vision_node_does_not_leave_a_drone_in_verify_forever():
-    started, late = _run_until_vision_dies_in_verify(stale_ticks=None)
+    started, late = _run_until_vision_dies_in_verify(stale_s=None)
     assert started is not None, "la prueba nunca llegó a VERIFY"
     assert late and not any(late)                                     # volvió a SEARCH
 
 
 def test_control_experiment_without_the_stale_mechanism_the_drone_stays_stuck():
-    started, late = _run_until_vision_dies_in_verify(stale_ticks=10**9)
+    started, late = _run_until_vision_dies_in_verify(stale_s=1e9)
     assert started is not None and late and all(late)                 # sin el mecanismo, atorado
 
 

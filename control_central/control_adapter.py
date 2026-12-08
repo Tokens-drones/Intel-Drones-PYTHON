@@ -63,7 +63,9 @@ class ControlAdapter:
         elif st.mode == "MANUAL":
             # Vuelve a auto: retoma su waypoint pendiente, o se une a la convergencia si
             # el objetivo ya se confirmó mientras estaba en manual.
-            st.confirm_count = st.verify_age = st.verify_total = 0
+            st.confirm_count = 0
+            st.verify_age = st.verify_total = 0.0
+            st.verify_t = None
             target = self._last_confirmed_target()
             if target is not None:
                 st.mode, st.target_pos = "CONVERGE", np.array(target, dtype=float)
@@ -117,6 +119,7 @@ class ControlAdapter:
             self._held = True
             log.warning("Unity dejó de mandar state: se detienen los drones")
             return self._commands(hold=True) or None
+        self.model.now = self.clock()
         self.model.run_agents()
         return self._commands() or None
 

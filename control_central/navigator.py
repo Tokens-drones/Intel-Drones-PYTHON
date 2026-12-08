@@ -1,6 +1,6 @@
 import numpy as np
 
-from obstacles import segment_clear
+from obstacles import segment_clear, slide_along
 from pathfinding import GridPlanner
 
 
@@ -43,6 +43,12 @@ class Navigator:
             route = _Route(goal.copy(), [np.array(p, dtype=float) for p in path.points], origin, path.snapped)
         self._routes[drone.id] = route
         return route
+
+    def keep_clear(self, pos, v, band=0.5):
+        """Quita de `v` (p. ej. la separación entre drones, que no ve obstáculos) la parte que
+        empujaría al dron hacia dentro del margen de seguridad de un obstáculo."""
+        zone = [b.inflate(band) for b in self.planner.inflated]
+        return slide_along(np.asarray(pos, dtype=float), v, zone)
 
     def _shift_goal(self, drone, route, goal):
         """La meta se movió poco (estimación nueva del objetivo): se corrige el último punto."""

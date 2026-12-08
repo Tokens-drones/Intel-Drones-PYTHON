@@ -18,12 +18,12 @@ class ControlConfig:
     low_conf: float = 0.30          # piso del detector de Santiago
     high_conf: float = 0.75         # confianza para confirmar (ajustar con pruebas)
     confirm_frames: int = 2         # detecciones altas seguidas para confirmar
-    verify_station_frames: int = 30 # frames EN POSICIÓN sin confirmar antes de descartar
-    verify_total_frames: int = 250  # tope de frames en VERIFY (incluye el traslado)
+    verify_station_s: float = 3.0   # s EN POSICIÓN sin confirmar antes de descartar
+    verify_total_s: float = 25.0    # s máximos en VERIFY (incluye el traslado)
     station_radius: float = 2.0     # m, distancia al punto de verificación para "estar en posición"
     reject_radius: float = 8.0      # m, radio alrededor de un objetivo descartado que se ignora
-    vision_stale_ticks: int = 20    # ticks en VERIFY sin datos de visión antes de contarlos como "no vi nada"
-
+    vision_stale_s: float = 2.0     # s en VERIFY sin datos de visión antes de contarlos como "no vi nada"
+    
     # movimiento en VERIFY y CONVERGE
     verify_height: float = 5.0      # m sobre el objetivo al verificar (+1 m por id)
     converge_radius: float = 5.0    # m, radio mínimo del círculo de espera (crece con más drones)

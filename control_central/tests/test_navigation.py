@@ -171,3 +171,44 @@ def test_live_adapter_with_obstacles_converges_without_entering_them():
     assert adapter.model.navigator is not None
     assert set(adapter.modes().values()) == {"CONVERGE"}
     assert inside == 0
+
+
+# ---------------------------------------------------------------- revisión del PR: separación y margen
+
+def _cross_next_to_wall(controller, steps=900):
+    """Dos drones se cruzan de frente pegados a la pared. Devuelve la holgura mínima a la pared."""
+    a = DroneState(id=0, pos=np.array([40.4, 12.0, 8.0]), waypoints=[np.array([40.4, 12.0, 52.0])])
+    b = DroneState(id=1, pos=np.array([40.4, 12.0, 52.0]), waypoints=[np.array([40.4, 12.0, 8.0])])
+    worst = np.inf
+    for _ in range(steps):
+        for s in (a, b):
+            cmd = controller.command(s, [o for o in (a, b) if o is not s])
+            s.vel = cmd if cmd is not None else np.zeros(3)
+        integrate([a, b], CFG.dt)
+        worst = min(worst, clearance(a.pos, WALL), clearance(b.pos, WALL))
+    return worst
+
+
+def test_separation_does_not_push_a_drone_into_the_safety_margin():
+    worst = _cross_next_to_wall(SwarmController(CFG, Navigator(CFG, WALL)))
+    assert worst >= CFG.nav_margin - 0.2
+
+
+def test_control_experiment_without_the_obstacle_filter_separation_does_enter_the_margin():
+    nav = Navigator(CFG, WALL)
+    nav.keep_clear = lambda pos, v, band=0.5: v                      # se apaga el mecanismo
+    assert _cross_next_to_wall(SwarmController(CFG, nav)) < CFG.nav_margin - 1.0
+
+
+def test_a_drone_inside_the_margin_plans_a_way_out_instead_of_skipping_waypoints():
+    gap = [Box.from_center_size((41, 15, 30), (2, 30, 40)), Box.from_center_size((47, 15, 30), (2, 30, 40))]
+    nav = Navigator(CFG, gap)
+    ctrl = SwarmController(CFG, nav)
+    wps = [np.array([44.0, 12.0, 5.0]), np.array([20.0, 12.0, 5.0]), np.array([10.0, 12.0, 5.0])]
+    d = DroneState(id=0, pos=np.array([44.0, 12.0, 30.0]), waypoints=wps)    # dentro del margen de ambos
+    for _ in range(30):
+        cmd = ctrl.command(d, [])
+        d.vel = cmd if cmd is not None else np.zeros(3)
+        integrate([d], CFG.dt)
+    assert nav.unreachable == 0 and d.wp_i == 0                      # no saltó ningún waypoint
+    assert np.linalg.norm(d.vel) > 0.5                               # se está moviendo para salir

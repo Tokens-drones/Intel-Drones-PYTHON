@@ -49,5 +49,8 @@ class SwarmController:
             # y tampoco en los puntos intermedios de una ruta
             slow = c.slow_radius if (drone.mode != "SEARCH" and is_last) else 0.0
             v = toward(drone.pos, aim, c.speed, slow)
-        v = v + separation_vector(drone, others, c.sep_radius, c.sep_swirl) * c.speed * c.sep_weight
+        sep = separation_vector(drone, others, c.sep_radius, c.sep_swirl) * c.speed * c.sep_weight
+        if self.navigator is not None:
+            sep = self.navigator.keep_clear(drone.pos, sep)    # la separación no empuja contra edificios
+        v = v + sep
         return clamp(v, c.speed)
