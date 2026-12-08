@@ -5,6 +5,8 @@ from control_config import ControlConfig
 from state import DroneState
 from coverage import plan_coverage
 from controller import SwarmController
+from navigator import Navigator
+from obstacles import boxes_from_dicts
 from verification import VerificationPolicy
 from fake_vision import FakeVision, FakeTarget
 from messages import MessageBus
@@ -13,7 +15,8 @@ from sim_physics import integrate
 
 
 class SwarmModel(ap.Model):
-    """Parámetros: n_drones, width, depth y opcionales origin=(x, z), targets, manual_ids.
+    """Parámetros: n_drones, width, depth y opcionales origin=(x, z), targets, manual_ids,
+    obstacles (lista de {"center", "size"}: los drones los rodean con A* 3D).
     live=True: las posiciones las entrega Unity (no hay física propia ni historial);
     el ciclo de los agentes se ejecuta con run_agents()."""
 
@@ -25,7 +28,9 @@ class SwarmModel(ap.Model):
 
     def setup(self):
         self.cfg = ControlConfig()
-        self.controller = SwarmController(self.cfg)
+        boxes = boxes_from_dicts(self.p.get("obstacles", []))
+        self.navigator = Navigator(self.cfg, boxes) if boxes else None
+        self.controller = SwarmController(self.cfg, self.navigator)
         self.policy = VerificationPolicy(self.cfg)
         self.bus = MessageBus()
         self.vision = self.build_vision()

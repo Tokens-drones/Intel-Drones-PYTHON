@@ -28,3 +28,13 @@ class ControlConfig:
     verify_height: float = 5.0      # m sobre el objetivo al verificar (+1 m por id)
     converge_radius: float = 5.0    # m, radio mínimo del círculo de espera (crece con más drones)
     converge_height: float = 6.0    # m sobre el objetivo al converger
+
+    # navegación con obstáculos (A* 3D)
+    nav_voxel: float = 2.0          # m, tamaño del vóxel de la cuadrícula
+    nav_margin: float = 2.5         # m, distancia mínima a un obstáculo (radio del dron + holgura)
+    nav_min_alt: float = 3.0        # m, altitud mínima de vuelo
+    nav_max_alt: float = 40.0       # m, altitud máxima de vuelo
+    nav_search_margin: float = 30.0 # m, cuánto se aleja A* del rectángulo inicio-destino para rodear
+    nav_reach_tol: float = 1.5      # m, para dar por alcanzado un punto intermedio de la ruta
+    nav_replan_dist: float = 1.5    # m, el destino se movió tanto: planear de nuevo
+    nav_deviate_dist: float = 4.0   # m, el dron se salió tanto de la ruta: planear de nuevo
