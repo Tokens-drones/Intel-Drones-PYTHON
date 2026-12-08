@@ -23,6 +23,7 @@ import protocol as P                                    # noqa: E402
 from client import HubClient                            # noqa: E402
 
 from control_adapter import ControlAdapter              # noqa: E402
+from coverage_report import format_gaps                 # noqa: E402
 from obstacles import load_obstacles                    # noqa: E402
 
 log = logging.getLogger("control")
@@ -88,14 +89,18 @@ async def run(url, adapter=None, stop=None, hz=10.0, retry_delay=1.0, **adapter_
         log.info("conectado al hub (id %s)", hub.client_id)
         tasks = [asyncio.create_task(listen(hub, adapter, stop)),
                  asyncio.create_task(send_commands(hub, adapter, hz, stop))]
-        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        for t in pending:
-            t.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        finally:                                        # también con Ctrl+C: no dejar tareas colgadas
+            for t in tasks:
+                t.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
         for t in done:
-            t.result()                                  # si una falló, relanza la excepción
+            if not t.cancelled():
+                t.result()                              # si una falló, relanza la excepción
     finally:
         await hub.close()
+        log.info("cobertura: %s", format_gaps(adapter.coverage_gaps()))
 
 
 def main():
