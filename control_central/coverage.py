@@ -2,9 +2,11 @@ import numpy as np
 from control_config import ControlConfig
 
 
-def split_area(width, depth, n):
+def split_area(width, depth, n, origin=(0.0, 0.0)):
+    """Franjas a lo largo de X. `origin` = (x, z) de la esquina del área en el mundo."""
+    ox, oz = origin
     strip = width / n
-    return [(i * strip, (i + 1) * strip, 0.0, depth) for i in range(n)]
+    return [(ox + i * strip, ox + (i + 1) * strip, oz, oz + depth) for i in range(n)]
 
 
 def lawnmower(x0, x1, z0, z1, alt, spacing):
@@ -17,9 +19,9 @@ def lawnmower(x0, x1, z0, z1, alt, spacing):
     return pts
 
 
-def plan_coverage(n, width, depth, cfg: ControlConfig):
+def plan_coverage(n, width, depth, cfg: ControlConfig, origin=(0.0, 0.0)):
     plans = []
-    for i, (x0, x1, z0, z1) in enumerate(split_area(width, depth, n)):
+    for i, (x0, x1, z0, z1) in enumerate(split_area(width, depth, n, origin)):
         alt = cfg.base_alt + cfg.alt_step * i
         plans.append(lawnmower(x0, x1, z0, z1, alt, cfg.lane_spacing))
     return plans

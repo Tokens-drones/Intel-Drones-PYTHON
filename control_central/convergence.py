@@ -4,8 +4,9 @@ from messages import TARGET_CONFIRMED, TARGET_REJECTED
 
 def _reset_verification(state):
     state.confirm_count = 0
-    state.verify_age = 0
-    state.verify_total = 0
+    state.verify_age = 0.0
+    state.verify_total = 0.0
+    state.verify_t = None
 
 
 def apply_message(state, zones, msg):
