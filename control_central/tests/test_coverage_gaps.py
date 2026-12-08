@@ -1,4 +1,5 @@
-"""Los waypoints de SEARCH que se saltan por inalcanzables ya no pasan en silencio."""
+"""Un waypoint de SEARCH inalcanzable ya no se pierde en silencio ni pierde el carril entero:
+se acorta el carril hasta el obstáculo, y lo que queda sin cubrir se avisa y se cuenta."""
 import logging
 
 import numpy as np
@@ -14,48 +15,78 @@ from state import DroneState
 from world_sim import WorldSim
 
 CFG = ControlConfig()
-WALL = [Box.from_center_size((45, 15, 30), (4, 30, 40))]          # x 43-47
-BUILDINGS = [{"center": [12.5, 15, 58], "size": [4, 30, 4]}]       # tapa un extremo de carril del dron 0
+NO_REPAIR = ControlConfig(repair_lanes=False)
+END_BLOCKED = [Box.from_center_size((2.5, 15, 58), (4, 30, 4))]          # tapa el extremo (2.5, 10, 60)
+WHOLE_LANE = [Box.from_center_size((2.5, 15, 30), (4, 30, 80))]         # tapa el carril x=2.5 de punta a punta
+BUILDINGS = [{"center": [12.5, 15, 58], "size": [4, 30, 4]}]            # tapa un extremo de carril del dron 0
 
 
-def fly_search(waypoints, boxes, steps=1500):
-    drone = DroneState(id=7, pos=np.array([20.0, 12.0, 30.0]), waypoints=waypoints)
-    ctrl = SwarmController(CFG, Navigator(CFG, boxes) if boxes else None)
+def lanes():
+    """Dos carriles contiguos de un zigzag (inicio y fin de cada uno, de dos en dos)."""
+    return [np.array(p, dtype=float) for p in [(2.5, 10, 0), (2.5, 10, 60), (7.5, 10, 60), (7.5, 10, 0)]]
+
+
+def fly_search(boxes, cfg=CFG, steps=2500):
+    wps = lanes()
+    drone = DroneState(id=7, pos=wps[0].copy(), waypoints=wps)
+    ctrl = SwarmController(cfg, Navigator(cfg, boxes) if boxes else None)
+    trail = []
     for _ in range(steps):
         cmd = ctrl.command(drone, [])
         drone.vel = cmd if cmd is not None else np.zeros(3)
-        integrate([drone], CFG.dt)
-        if drone.wp_i >= len(waypoints):
+        integrate([drone], cfg.dt)
+        trail.append(drone.pos.copy())
+        if drone.wp_i >= len(wps):
             break
-    return drone
+    return drone, np.array(trail)
 
 
-def test_a_skipped_waypoint_is_recorded_and_logged(caplog):
-    wps = [np.array([45.0, 12.0, 30.0]), np.array([70.0, 12.0, 30.0])]     # el primero, dentro de la pared
+def lane_reach(trail):
+    """Hasta qué z llegó el dron volando sobre el carril x = 2.5."""
+    on_lane = trail[np.abs(trail[:, 0] - 2.5) < 1.5]
+    return float(on_lane[:, 2].max())
+
+
+def test_a_lane_blocked_at_its_end_is_shortened_not_lost(caplog):
     with caplog.at_level(logging.WARNING, logger="control.coverage"):
-        drone = fly_search(wps, WALL)
-    assert drone.skipped == [0]
-    assert len([r for r in caplog.records if "inalcanzable" in r.message]) == 1      # una vez, no cada tick
+        drone, trail = fly_search(END_BLOCKED)
+    assert drone.skipped == [] and len(drone.adjusted) == 1
+    assert drone.adjusted[0][0] == 1 and drone.adjusted[0][1] > 0
+    assert lane_reach(trail) > 48.0                     # cubrió casi todo el carril (el edificio empieza en z = 56)
+    assert len([r for r in caplog.records if "inalcanzable" in r.message]) == 1      # un aviso, no uno por tick
     assert "dron 7" in caplog.text and "sin cubrir" in caplog.text
 
 
-def test_control_experiment_without_obstacles_nothing_is_skipped(caplog):
-    wps = [np.array([45.0, 12.0, 30.0]), np.array([70.0, 12.0, 30.0])]
+def test_control_experiment_without_repair_the_whole_lane_is_lost(caplog):
     with caplog.at_level(logging.WARNING, logger="control.coverage"):
-        drone = fly_search(wps, [])
-    assert drone.skipped == []
+        drone, trail = fly_search(END_BLOCKED, cfg=NO_REPAIR)
+    assert drone.skipped == [1] and drone.adjusted == []
+    assert lane_reach(trail) < 20.0                     # se fue en diagonal al carril siguiente
+
+
+def test_a_lane_blocked_from_end_to_end_is_skipped_and_reported():
+    drone, _ = fly_search(WHOLE_LANE)
+    assert drone.skipped and drone.adjusted == []       # no queda ningún punto del carril al que llegar
+
+
+def test_control_experiment_without_obstacles_nothing_is_adjusted_or_skipped(caplog):
+    with caplog.at_level(logging.WARNING, logger="control.coverage"):
+        drone, trail = fly_search([])
+    assert drone.skipped == [] and drone.adjusted == []
     assert not caplog.records
+    assert lane_reach(trail) > 59.0
 
 
-def test_the_report_counts_and_locates_the_skipped_waypoints():
-    wps = [np.array([45.0, 12.0, 30.0]), np.array([70.0, 12.0, 30.0]), np.array([46.0, 12.0, 20.0])]
-    drone = fly_search(wps, WALL)
-    gaps = coverage_gaps([drone, DroneState(id=8, waypoints=[np.zeros(3)])])       # el dron 8 no saltó nada
-    assert list(gaps) == [7]
-    assert gaps[7]["skipped"] == 2 and gaps[7]["total"] == 3
-    assert abs(gaps[7]["fraction"] - 2 / 3) < 1e-9
-    assert gaps[7]["points"] == [(45.0, 12.0, 30.0), (46.0, 12.0, 20.0)]
-    assert "2 de 3" in format_gaps(gaps)
+def test_the_report_counts_both_kinds_of_gaps():
+    shortened, _ = fly_search(END_BLOCKED)
+    lost, _ = fly_search(WHOLE_LANE)
+    lost.id = 8
+    gaps = coverage_gaps([shortened, lost, DroneState(id=9, waypoints=[np.zeros(3)])])   # el 9 no tuvo problemas
+    assert set(gaps) == {7, 8}
+    assert gaps[7]["adjusted"] == 1 and gaps[7]["skipped"] == 0 and gaps[7]["uncovered_m"] > 0
+    assert gaps[8]["skipped"] >= 1 and gaps[8]["points"]
+    text = format_gaps(gaps)
+    assert "carriles acortados: 1" in text and "waypoints saltados" in text
     assert "cobertura completa" in format_gaps({})
 
 
@@ -71,5 +102,5 @@ def test_the_adapter_reports_the_gaps_by_unity_id():
         world.step()
         clock.t += world.dt
     gaps = adapter.coverage_gaps()
-    assert set(gaps) <= set(ids)
-    assert set(gaps) == {10} and gaps[10]["skipped"] >= 1                              # el edificio tapa un waypoint del dron 0
+    assert set(gaps) == {10}                                                    # el edificio tapa un carril del dron 0
+    assert gaps[10]["adjusted"] >= 1 and gaps[10]["uncovered_m"] > 0 and gaps[10]["skipped"] == 0

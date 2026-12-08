@@ -44,6 +44,11 @@ class Navigator:
         self._routes[drone.id] = route
         return route
 
+    def can_reach(self, pos, goal):
+        """¿Hay ruta de `pos` a `goal` sin entrar a un obstáculo? (no modifica las rutas guardadas)"""
+        return self.planner.plan(np.asarray(pos, dtype=float), np.asarray(goal, dtype=float),
+                                 snap_goal=False) is not None
+
     def keep_clear(self, pos, v, band=0.5):
         """Quita de `v` (p. ej. la separación entre drones, que no ve obstáculos) la parte que
         empujaría al dron hacia dentro del margen de seguridad de un obstáculo."""

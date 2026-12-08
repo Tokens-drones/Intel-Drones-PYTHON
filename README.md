@@ -30,7 +30,7 @@ Intel-Drones-CV/
 │   ├── geolocation.py          # De la caja 2D del detector a un punto 3D
 │   ├── control_adapter.py      # Une los mensajes del hub con los agentes
 │   ├── control_node.py         # Proceso que se conecta al hub WebSocket
-│   └── tests/                  # 121 pruebas
+│   └── tests/                  # 123 pruebas
 ├── nodo_vision/                # Módulo de visión computacional (YOLO + OpenVINO)
 │   ├── config.py               # Parámetros del modelo, dispositivo y umbral de confianza
 │   ├── detector.py             # Clase VisionDetector (inferencia OpenVINO)
@@ -50,7 +50,7 @@ Intel-Drones-CV/
 Cada carpeta tiene su propio entorno y su propio README. Desde la raíz del repo:
 
 ```bash
-# Control central: simulación del swarm con visión falsa y 121 pruebas
+# Control central: simulación del swarm con visión falsa y 123 pruebas
 cd control_central && pip install -r requirements.txt
 python3 main.py
 python3 -m pytest -q
