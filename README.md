@@ -49,6 +49,8 @@ Intel-Drones-CV/
 
 Cada carpeta tiene su propio entorno y su propio README. Desde la raíz del repo:
 
+**macOS / Linux**
+
 ```bash
 # Control central: simulación del swarm con visión falsa y 123 pruebas
 cd control_central && pip install -r requirements.txt
@@ -61,16 +63,50 @@ python3 -m pytest -q
 python3 demo.py --seconds 10
 ```
 
+**Windows (PowerShell)**
+
+```powershell
+# Control central: simulación del swarm con visión falsa y 123 pruebas
+cd control_central
+pip install -r requirements.txt
+python main.py
+python -m pytest -q
+
+# Hub WebSocket: pruebas y demo con Unity, visión y control falsos
+cd ..\websocket
+pip install -r requirements.txt
+python -m pytest -q
+python demo.py --seconds 10
+```
+
+> En Windows usa `python` (o `py`) en lugar de `python3`: `python3` suele ser un acceso
+> directo a la Microsoft Store y no ejecuta nada. Si `python` no se reconoce, instala Python
+> desde python.org marcando **Add python.exe to PATH**. Los comandos de Windows están
+> escritos a partir de los de macOS/Linux; todavía no se han corrido en una máquina Windows.
+
 Cada módulo se prueba por separado, sin Unity y sin el modelo.
 
 ### Todo junto (hub + control + Unity falso)
 
-Tres terminales, en este orden:
+Tres terminales, en este orden, siempre **desde la raíz del repo**:
+
+**macOS / Linux**
 
 ```bash
 (cd websocket && python3 server.py)                 # 1. hub en ws://127.0.0.1:8766
 (cd control_central && python3 control_node.py)     # 2. control central conectado al hub
 (cd websocket && python3 -m sim.fake_unity)         # 3. Unity falso (se reemplaza por Unity real)
+```
+
+**Windows (PowerShell)** — abre tres ventanas de PowerShell en la raíz del repo:
+
+```powershell
+# Ventana 1: hub en ws://127.0.0.1:8766
+cd websocket; python server.py
+# Ventana 2: control central conectado al hub
+cd control_central; python control_node.py
+# Ventana 3: Unity falso (se reemplaza por Unity real)
+cd websocket; python -m sim.fake_unity
 ```
 
 Para ver los drones en vivo hay un monitor web (`websocket/monitor.html`); cómo abrirlo está en `websocket/README.md`.
@@ -85,11 +121,14 @@ Para ver los drones en vivo hay un monitor web (`websocket/monitor.html`); cómo
    python -m venv venv
    # En Linux/macOS:
    source venv/bin/activate
-   # En Windows:
-   venv\Scripts\activate
+   # En Windows (PowerShell):
+   venv\Scripts\Activate.ps1
+   # En Windows (cmd):
+   venv\Scripts\activate.bat
 
    pip install -r requirements.txt
    ```
+   *Si PowerShell dice que la ejecución de scripts está deshabilitada, corre una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a activar el entorno.*
 
 2. **Exportar el modelo a OpenVINO (ejecutar una sola vez):**
    Asegúrate de tener el archivo de pesos base (ej. `yolo26s.pt` o `best.pt`) configurado en `config.py` y ejecuta:

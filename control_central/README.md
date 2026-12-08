@@ -82,16 +82,35 @@ de `nodo_vision`.
 
 ## Cómo ejecutarlo
 
+**macOS / Linux**
+
 ```bash
 cd control_central
 python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 python3 main.py                  # simulación + gráfica
 python3 -m pytest -q             # pruebas (correrlas desde control_central/)
 ```
 
+**Windows (PowerShell)**
+
+```powershell
+cd control_central
+python -m venv .venv
+.venv\Scripts\Activate.ps1      # si bloquea scripts: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+pip install -r requirements.txt
+python main.py                   # simulación + gráfica
+python -m pytest -q              # pruebas (correrlas desde control_central\)
+```
+
+En Windows usa `python` (o `py`) y no `python3`, que suele ser un acceso directo a la
+Microsoft Store. En `cmd` el activador es `.venv\Scripts\activate.bat`. Estos comandos de
+Windows no se han corrido todavía en una máquina Windows.
+
 Para conectarlo al hub (una terminal cada uno; el hub y el Unity falso son de `websocket/`):
+
+**macOS / Linux**
 
 ```bash
 # terminal 1, desde websocket/
@@ -100,6 +119,17 @@ python3 server.py
 python3 control_node.py --width 90 --depth 60            # --url ws://127.0.0.1:8766 por defecto
 # terminal 3, desde websocket/ (o Unity)
 python3 -m sim.fake_unity
+```
+
+**Windows (PowerShell)**
+
+```powershell
+# ventana 1, desde websocket\
+python server.py
+# ventana 2, desde control_central\
+python control_node.py --width 90 --depth 60             # --url ws://127.0.0.1:8766 por defecto
+# ventana 3, desde websocket\ (o Unity)
+python -m sim.fake_unity
 ```
 
 Opciones de `control_node.py`: `--url`, `--hz` (10), `--width`, `--depth`, `--origin-x`,
