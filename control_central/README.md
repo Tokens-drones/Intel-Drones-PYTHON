@@ -3,8 +3,8 @@
 Módulo de control del proyecto **Drones inteligentes** (reto Intel, Tec de Monterrey).
 Cada dron es un **agente de AgentPy** que percibe, decide y actúa, y los agentes se
 **comunican entre sí con mensajes**. Juntos reparten el área de búsqueda, recorren su
-sector, evitan colisiones, verifican detecciones dudosas y convergen al objetivo
-confirmado. Se puede probar completo **sin Unity**.
+sector, **rodean edificios con A\* en 3D**, evitan colisiones, verifican detecciones
+dudosas y convergen al objetivo confirmado. Se puede probar completo **sin Unity**.
 
 ## Estado actual
 
@@ -16,46 +16,55 @@ confirmado. Se puede probar completo **sin Unity**.
 | Comunicación entre agentes por mensajes (`TARGET_CONFIRMED`, `TARGET_REJECTED`) | Implementado |
 | Evitación de colisiones entre drones (separación) | Implementado y probado con cruce frontal |
 | Respeto del modo `MANUAL` (no se mandan órdenes) | Implementado y probado |
-| Verificación de detecciones de baja confianza (`VERIFY`) | Implementado, con visión simulada |
-| Convergencia al objetivo confirmado (`CONVERGE`) | Implementado, con visión simulada |
+| Verificación de detecciones de baja confianza (`VERIFY`), con límites en **segundos** | Implementado y probado |
+| Convergencia al objetivo confirmado (`CONVERGE`) | Implementado y probado |
 | Memoria de lugares descartados (señuelos) | Implementado |
-| Frenado gradual al acercarse a un punto de verificación o convergencia | Implementado |
+| **Ruta más corta con A\* en 3D** que rodea obstáculos (cajas) | Implementado y probado (comparado contra Dijkstra) |
+| La separación entre drones no empuja contra edificios | Implementado y probado |
+| Un dron dentro del margen de un edificio planea la salida (no se rinde) | Implementado y probado |
+| De caja 2D del detector a punto 3D en el suelo (`geolocation.py`) | Implementado y probado |
+| Adaptador que une los mensajes del hub con los agentes (`control_adapter.py`) | Implementado y probado con un mundo simulado |
 | Simulación offline con gráfica de trayectorias | Implementado |
-| Pruebas automáticas (33) | Implementado |
-| Ruta más corta con A* en 3D | **Pendiente** (hoy la ruta es una línea recta) |
-| Comunicación WebSocket con Unity y con el nodo de visión | **Pendiente** |
-| Integración con el detector real (YOLO/OpenVINO) | **Pendiente** (hoy hay una visión falsa) |
+| Pruebas automáticas (112 en esta carpeta) | Implementado |
+| Proceso de red que se conecta al hub (`control_node.py`) | **En el siguiente PR** (necesita `websocket/` en `main`) |
+| Probado con Unity real | **Pendiente** (depende de Unity) |
+| Probado con el detector real (YOLO/OpenVINO) | **Pendiente** (hoy hay visión falsa y un mundo simulado) |
 
 ## Estructura
 
 ```text
 control_central/
-├── control_config.py  # Todos los parámetros (velocidades, radios, umbrales, alturas)
-├── state.py           # DroneState: posición, velocidad, modo, waypoints, objetivo
+├── control_config.py  # Todos los parámetros (velocidades, radios, umbrales, tiempos, A*)
+├── state.py           # DroneState: posición, velocidad, modo, waypoints, objetivo, relojes de VERIFY
 ├── coverage.py        # División del área en sectores y generación del zigzag
 ├── separation.py      # Vector de evitación entre drones (con componente lateral)
 ├── navigation.py      # Matemática de movimiento hacia un punto (con frenado)
 ├── goals.py           # A qué punto debe ir un dron según su modo
+├── obstacles.py       # Obstáculos como cajas (AABB), segmentos contra cajas, "deslizar" por una pared
+├── pathfinding.py     # A* en cuadrícula 3D de vóxeles, con string pulling y margen de seguridad
+├── navigator.py       # Una ruta por dron: la reutiliza, replanea si cambia la meta o se desvía
 ├── controller.py      # SwarmController: produce una orden de velocidad por dron
 ├── detections.py      # Detection y best_detection: lee mensajes de visión
+├── geolocation.py     # Caja 2D + pose de cámara -> punto 3D en el suelo (convenciones de Unity)
 ├── verification.py    # VerificationPolicy: decide el modo y reporta CONFIRMED / DISCARDED
 ├── rejected.py        # RejectedZones: memoria de un agente sobre lugares descartados
 ├── messages.py        # Message y MessageBus: comunicación entre agentes
 ├── convergence.py     # apply_message: cómo reacciona un dron al mensaje de otro
 ├── drone_agent.py     # DroneAgent: percibe, decide el modo, decide el movimiento y actúa
-├── fake_vision.py     # Visión simulada (sustituye al nodo de Santiago en pruebas)
+├── fake_vision.py     # Visión simulada (para pruebas y main.py)
+├── hub_vision.py      # Visión real: mismas llamadas que fake_vision, alimentada por el hub
+├── control_adapter.py # Une mensajes del hub (state, detections) con los agentes y devuelve órdenes
 ├── sim_physics.py     # Integración de posiciones (solo simulación offline)
 ├── swarm_model.py     # Modelo AgentPy: crea los agentes y ejecuta cada tick
 ├── main.py            # Ejecuta la simulación y grafica trayectorias
 ├── conftest.py        # Hace importables los módulos desde pytest
 ├── requirements.txt
 └── tests/
-    ├── test_controller.py
-    ├── test_crossing.py
-    ├── test_verification.py
-    ├── test_scenarios.py
-    ├── test_robustness.py
-    └── test_communication.py
+    ├── test_controller.py       test_crossing.py       test_verification.py
+    ├── test_scenarios.py        test_robustness.py     test_communication.py
+    ├── test_obstacles.py        test_pathfinding.py    test_navigation.py
+    ├── test_geolocation.py      test_hub_vision.py     test_control_adapter.py
+    └── world_sim.py             # mundo simulado (drones, cámara, detector) para probar el adaptador
 ```
 
 Cada archivo tiene **una sola responsabilidad** (principio SRP). La lógica de cada
@@ -73,7 +82,7 @@ python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python3 main.py                  # simulación + gráfica
-pytest -v                        # pruebas (correrlas desde control_central/)
+python3 -m pytest -q             # pruebas (correrlas desde control_central/)
 ```
 
 `main.py` imprime la distancia mínima entre drones, los modos finales, cuántos mensajes
@@ -83,16 +92,21 @@ confirma).
 
 ## Cómo funciona un tick
 
-`SwarmModel.step()` ejecuta, en orden:
+`SwarmModel.run_agents()` ejecuta, en orden:
 
 1. **Entrega de mensajes:** llegan los mensajes enviados en el tick anterior.
-2. **`perceive`** (cada agente): procesa sus mensajes y consulta su cámara (hoy simulada).
+2. **`perceive`** (cada agente): procesa sus mensajes y consulta su cámara. Si no llegó
+   ningún dato nuevo de la cámara, no hay nada que decidir ese tick.
 3. **`decide_mode`** (cada agente): `VerificationPolicy` decide si sigue buscando, verifica,
    confirma o descarta. Si confirmó o descartó, **avisa a los demás** por mensaje.
 4. **`decide_motion`** (cada agente): `SwarmController` calcula su velocidad según su meta
-   y la posición de sus vecinos.
+   (rodeando edificios con el `Navigator`) y la posición de sus vecinos.
 5. **`act`** (cada agente): publica su orden (los drones en `MANUAL` no reciben ninguna).
 6. **Física:** `sim_physics` mueve los drones (**solo offline**; con Unity la posición llega de Unity).
+
+El modelo lleva su propio reloj (`model.now`, en segundos): offline avanza `cfg.dt` por
+paso y con el hub lo fija el adaptador con su reloj. Todos los tiempos de decisión usan
+ese reloj, no el número de cuadros.
 
 ### Comunicación entre agentes
 
@@ -119,15 +133,78 @@ confirma).
 
 | Situación | Resultado |
 |---|---|
-| Confianza ≥ 0.75 | Cuenta una confirmación; con 2 seguidas pasa a `CONVERGE` |
+| Confianza ≥ 0.75 | Cuenta una confirmación; con 2 detecciones seguidas pasa a `CONVERGE` |
 | Confianza entre 0.30 y 0.75 | `VERIFY` |
 | Confianza < 0.30 | Se ignora (0.30 es el piso del detector) |
-| 30 frames **en posición** sin confirmar (tope total de 250 frames en `VERIFY`) | Se descarta y vuelve a `SEARCH` |
+| 3 s **en posición** sin confirmar (tope total de 25 s en `VERIFY`) | Se descarta y vuelve a `SEARCH` |
+| Visión sin responder 2 s mientras verifica | Cuenta como "no vi nada" y el reloj de `VERIFY` sigue corriendo |
 | Objetivo descartado | Se avisa a todos; se ignoran detecciones a menos de 8 m de ese punto |
 
-El timeout cuenta solo los frames en que el dron ya está sobre el punto de verificación,
-para no descartar un objetivo real por el tiempo de traslado. Los umbrales son valores de
-arranque y hay que recalibrarlos con el detector real.
+El tiempo en `VERIFY` se mide en **segundos**, no en cuadros de cámara, para que no dependa
+de los fps del detector. Medido con un señuelo: a 10, 5 y 2 fps de detección el dron pasa
+6.2, 6.2 y 6.0 s en `VERIFY` (antes, contando cuadros, eran 6.3, 9.4 y 18.5 s). Solo cuenta
+el tiempo en que el dron ya está sobre el punto de verificación, para no descartar un
+objetivo real por el tiempo de traslado. Los umbrales son valores de arranque y hay que
+recalibrarlos con el detector real.
+
+## Navegación 3D con A\*
+
+`VERIFY`, `CONVERGE` y los waypoints de `SEARCH` rodean los edificios en vez de ir en línea
+recta. El `Navigator` guarda **una ruta por dron** y la reutiliza.
+
+- **Cuadrícula:** vóxeles de 2 m, 26 vecinos, costo euclidiano y heurística euclidiana
+  (admisible: la ruta es la más corta *en la cuadrícula*; se probó contra Dijkstra).
+- **String pulling:** se quitan los puntos intermedios mientras haya línea de vista libre
+  (con las cajas exactas, no con vóxeles), para no volar en zigzag de vóxeles.
+- **Margen de seguridad:** los obstáculos se agrandan 2.5 m. Altitud permitida: 3 a 40 m.
+- **Sin obstáculos o con línea recta libre no se corre A\*.**
+- **Replaneo:** si la meta se mueve más de 1.5 m, o el dron se desvía más de 4 m de su ruta.
+  Si la meta solo se corrige un poco (estimación nueva del objetivo), se ajusta el último punto.
+- **Meta dentro de un edificio:** en `VERIFY` y `CONVERGE` se va al punto libre más
+  cercano; en `SEARCH` ese waypoint se salta (ver limitaciones).
+- **Dron dentro del margen** (lo empujó algo, o la posición tiene ruido): sale por el vóxel
+  libre más cercano en vez de declarar la meta inalcanzable.
+- **La separación entre drones no empuja contra edificios:** se le quita la parte que
+  apunta hacia un obstáculo y queda el movimiento paralelo a la pared. Dos drones que se
+  cruzan junto a una pared se mantienen a 2.6 m de ella (sin esto llegaban a 0.46 m,
+  adentro del margen de 2.5 m).
+- **Costo medido:** con 2 edificios y los 3 drones planeando a la vez, el peor tick fue de
+  23 ms (mediana 0.1 ms). Hay que repetir la medición con los edificios reales.
+
+### Formato de los obstáculos
+
+Cajas alineadas con los ejes, pensadas para exportarse desde Unity (`Collider.bounds`):
+
+```json
+[
+  {"center": [22, 15, 30], "size": [10, 30, 30]},
+  {"min": [38, 0, 20],     "max": [40, 20, 40]}
+]
+```
+
+Un edificio girado se aproxima con su caja envolvente (más grande, o sea conservadora).
+Se pasan con `SwarmModel({"obstacles": [...]})` o `ControlAdapter(obstacles=[...])`.
+`obstacles.load_obstacles(ruta)` lee un archivo JSON con esa lista.
+
+## Conexión con el hub (WebSocket)
+
+El protocolo lo define `websocket/README.md`; aquí solo se usa. El módulo **no sabe de
+red**: `ControlAdapter` recibe diccionarios y devuelve órdenes, así se prueba sin
+WebSocket.
+
+| Llega del hub | Qué hace el adaptador |
+|---|---|
+| `state` (`id`, `pos`, `vel`, `mode`) | Crea el modelo con el primer `state` (ahí se sabe cuántos drones hay); actualiza posiciones; `manual` pone al dron en `MANUAL` y al volver a `auto` retoma su waypoint o se une a la convergencia |
+| `detections` con `frame` (`cam_pos`, `cam_rot`, `fov`) e `image_size` | `HubVision` ubica la caja en 3D (`geolocation.py`) y entrega cada detección **una sola vez** al dron |
+
+- Los ids de Unity pueden ser cualquiera: internamente los drones son `0..n-1` y las
+  órdenes salen con el id de Unity.
+- Sin `state` nuevo en 1 s: una orden de velocidad cero (una sola vez) y silencio hasta que vuelva.
+- Una detección sin pose de cámara no se puede ubicar y se descarta (se cuenta en `dropped_no_pose`).
+- **Geometría (convenciones de Unity):** Y arriba, mano izquierda, cámara mirando a +Z local,
+  cuaternión `[x, y, z, w]`, `fov` vertical, el píxel `(0, 0)` es la esquina superior
+  izquierda y `v` crece hacia abajo. El punto 3D es el cruce del rayo del píxel con el plano
+  `y = 0` (distancia máxima 200 m).
 
 ## Decisiones de diseño (y por qué)
 
@@ -141,8 +218,9 @@ arranque y hay que recalibrarlos con el detector real.
   desempata por id.
 - **El radio de separación (6 m) es de comodidad, no una garantía.** La distancia segura
   que se prueba es `SAFE_DIST = 1.5 m`; falta fijarla con el tamaño real del dron.
-- **Confirmación en 2 frames seguidos:** evita que una sola detección con suerte mande
-  a todo el swarm al mismo punto.
+- **Confirmación en 2 detecciones seguidas:** evita que una sola detección con suerte mande
+  a todo el swarm al mismo punto. Se cuentan detecciones distintas, nunca la misma dos veces.
+- **Límites de `VERIFY` en segundos:** no dependen de los fps del detector.
 - **Memoria de descartes compartida por mensajes:** sin ella, un señuelo atrapaba a un dron
   varias veces (medido: 3 veces en 10 minutos simulados; ahora 1).
 - **Carriles centrados en cada franja:** drones vecinos no recorren la misma línea del borde.
@@ -150,7 +228,9 @@ arranque y hay que recalibrarlos con el detector real.
   espera siempre quedan a más de `sep_radius` entre sí.
 - **`SwarmController.command()` casi no tiene estado:** entra el estado de los drones,
   sale una velocidad. Por eso se usa igual en simulación y con Unity. (Su única
-  mutación es avanzar `wp_i` al llegar a un waypoint.)
+  mutación es avanzar `wp_i` al llegar a un waypoint; el `Navigator` guarda las rutas.)
+- **Cómo se probó:** cada mecanismo tiene un *experimento de control* (la misma prueba con
+  el mecanismo apagado, que debe fallar), para que ninguna prueba pase "por vacío".
 
 ## Convenciones
 
@@ -162,62 +242,35 @@ arranque y hay que recalibrarlos con el detector real.
 
 ### 1. Preguntas abiertas para el equipo (bloquean la integración)
 
-Hoy todo corre con visión falsa y posiciones calculadas en Python. Para conectar con lo
-real hay que acordar:
+- [ ] **Valeria y Abraham (Unity):** confirmar que `cam_rot` es el cuaternión de la cámara
+  en el mundo y `fov` el vertical; hacia dónde apunta la cámara (¿hacia abajo? cambia
+  el `anchor` de `HubVision`); tamaño y origen del área de búsqueda (`width`, `depth`,
+  `origin`); altitudes de los drones; altura del suelo (`plane_y`, hoy 0).
+- [ ] **Valeria y Abraham:** radio del collider del dron, para fijar la distancia mínima segura.
+- [ ] **Valeria y Abraham:** cómo exportar los edificios (formato de arriba). Con los reales
+  hay que repetir la medición del costo de A\* y ajustar el margen (2.5 m).
+- [ ] **Santiago:** que las detecciones traigan `class`; latencia real del detector, para
+  recalibrar `vision_stale_s` y los umbrales de confianza.
 
-- [ ] **Unity → control:** que Unity mande cada tick `id`, posición `[x,y,z]`, velocidad y
-  modo (`auto`/`manual`) de cada dron, en ejes de Unity.
-- [ ] **Posición 3D del objetivo:** la caja del detector es 2D (píxeles). ¿Unity manda el
-  punto 3D (raycast desde el centro de la caja) o la pose de la cámara? Sin esto,
-  `DroneState.target_pos` no se puede llenar con datos reales.
-- [ ] **Tamaño del dron** (radio del collider en Unity), para fijar la distancia mínima segura.
-- [ ] **Obstáculos:** ¿hay edificios o árboles que los drones deban esquivar? ¿Se pueden
-  exportar como cajas (centro y tamaño)? Se necesita para A*.
-- [ ] **WebSocket:** quién hospeda el servidor, en qué puerto, y cómo viajan las imágenes
-  y los mensajes de control.
-- [ ] **Contrato del nodo de visión:** acordar con Santiago el formato final. El detector
-  hoy devuelve una lista y `vision_server.py` llama a un método que no existe; faltan
-  `class`, `drone_id`, `frame_id` e `image_size` en el mensaje.
+### 2. Mejoras conocidas (no bloquean)
 
-#### Contrato de mensajes propuesto (aún no implementado ni validado)
-
-Estos son los mensajes entre **procesos** (Unity, visión, control). Los mensajes entre
-**agentes** (`TARGET_CONFIRMED`, `TARGET_REJECTED`) viven dentro del proceso de control
-y no viajan por WebSocket.
-
-```json
-// Unity -> control
-{"type": "state", "t": 12.4, "drones": [
-  {"id": 0, "pos": [0, 10, 0], "vel": [0, 0, 0], "mode": "auto"}
-]}
-
-// visión -> control
-{"type": "detections", "drone_id": 1, "frame_id": 4821, "image_size": [640, 480],
- "detections": [{"class": "person", "confidence": 0.84, "bounding_box": [412, 195, 489, 340]}]}
-
-// control -> Unity
-{"type": "command", "drones": [{"id": 0, "velocity": [1.0, 0.0, 2.0]}]}
-```
-
-`detections.py` ya sabe leer el mensaje de visión (`best_detection`) y tolera que falte `class`.
-
-### 2. Siguiente bloque de código: A* 3D
-
-Hoy `VERIFY` y `CONVERGE` van en línea recta al destino. El entregable pide la ruta más
-corta, así que falta:
-
-- [ ] `pathfinding.py`: cuadrícula 3D (voxels de 2-5 m) con obstáculos como cajas y A* con
-  distancia euclidiana como heurística.
-- [ ] Que `goals.py` o el controlador usen esa ruta como lista de waypoints.
-- [ ] Prueba con un edificio inventado entre el dron y el objetivo.
-- [ ] Empezar con obstáculos inventados; ajustar cuando el equipo defina cómo exportarlos.
-
-### 3. Después
-
-- [ ] Cliente WebSocket (dejarlo hasta tener las respuestas de la sección 1).
-- [ ] Reemplazar `fake_vision.py` por mensajes reales del nodo de visión.
-- [ ] Pruebas de integración con Unity y recalibrar umbrales de confianza.
+- [ ] **Huecos de cobertura en silencio:** si un waypoint de `SEARCH` queda dentro de un
+  edificio o es inalcanzable, el dron lo salta sin avisar. Falta un contador o un log
+  para saber cuánta área quedó sin revisar.
+- [ ] **Drones que se conectan tarde:** el modelo se crea con el primer `state`; un dron
+  que aparece después se ignora (con una advertencia).
+- [ ] **`plane_y` desde Unity:** hoy el suelo es `y = 0` fijo; con terreno irregular la
+  posición 3D del objetivo tendría error.
+- [ ] **Planeación en otro hilo:** si con los edificios reales un tick supera ~100 ms,
+  mover A\* a `asyncio.to_thread` en `control_node.py`.
 - [ ] Probar el bus de mensajes con latencia mayor a un tick.
+
+### 3. Siguiente PR
+
+- [ ] `control_node.py`: proceso que se conecta al hub con
+  `HubClient("control", url, reconnect=True)`, corre el ciclo del adaptador y manda las
+  órdenes. Opciones previstas: `--url --hz --width --depth --origin-x --origin-z --obstacles`.
+- [ ] Pruebas con un hub real, y después con Unity y con el detector real.
 
 ## Limitaciones conocidas
 
@@ -232,18 +285,22 @@ corta, así que falta:
   le llegó primero.
 - El retraso de mensajes entre agentes (un tick) es una suposición; con una red real será
   mayor y variable.
-- Un dron que sale de `VERIFY` vuelve a su siguiente waypoint en línea recta, aunque
-  cruce el sector de otro (es seguro por la separación y las alturas).
-- Los tiempos de verificación (30 y 250 frames) son valores de arranque.
-- No hay todavía pruebas de integración ni cliente WebSocket.
+- Los obstáculos son cajas alineadas con los ejes; un edificio girado se aproxima con una
+  caja mayor y el dron lo rodea con más holgura de la necesaria.
+- Los tiempos de verificación (3 s en posición, 25 s en total) y de visión muda (2 s) son
+  valores de arranque.
+- Todavía no hay pruebas con Unity real ni con el detector real.
 
 ## Para quien continúe el desarrollo
 
 - Empieza por `swarm_model.py` y `drone_agent.py`: ahí está el flujo completo. Después
-  lee `verification.py`, `goals.py` y `controller.py`, que son las decisiones.
-- Antes de cambiar un umbral o comportamiento, corre `pytest -v` desde `control_central/`;
-  los escenarios de `tests/test_scenarios.py` cubren objetivo real, señuelo y dron en
-  `MANUAL`, y `tests/test_communication.py` cubre los mensajes entre agentes.
+  lee `verification.py`, `goals.py` y `controller.py`, que son las decisiones, y
+  `navigator.py` para las rutas.
+- Antes de cambiar un umbral o comportamiento, corre `python3 -m pytest -q` desde
+  `control_central/`; `tests/test_scenarios.py` cubre objetivo real, señuelo y dron en
+  `MANUAL`; `tests/test_communication.py`, los mensajes entre agentes;
+  `tests/test_navigation.py`, el vuelo con edificios; y `tests/test_control_adapter.py`,
+  el flujo completo con un mundo simulado.
 - Mantén una responsabilidad por archivo; si algo nuevo no cabe en uno existente,
   crea un archivo nuevo.
 - No presentes como implementado lo que está en la sección de pendientes.
