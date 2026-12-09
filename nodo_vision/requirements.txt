@@ -1,5 +1,20 @@
-ultralytics>=8.3.0
-openvino>=2024.4.0
-opencv-python>=4.10.0
-websockets>=12.0
-numpy>=1.26.0
+# Versiones probadas (las del venv con el que se midió el benchmark). Python 3.15, Linux.
+# torch/torchvision en su versión CPU (evita bajar ~2.5 GB de CUDA que este proyecto no usa).
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# Detector, exportación (FP16 / INT8 con NNCF) y benchmark
+ultralytics==8.4.230
+openvino==2026.5.0
+nncf==3.5.0
+torch==2.15.0
+torchvision==0.29.2
+opencv-python==5.1.0.95
+numpy==2.5.5
+psutil==7.2.2
+matplotlib==3.11.2
+pandas==3.1.2
+py-cpuinfo==9.0.0
+
+# Pruebas y nodo conectado al hub (websocket/vision_node.py corre desde este venv)
+pytest==9.2.0
+websockets==17.4

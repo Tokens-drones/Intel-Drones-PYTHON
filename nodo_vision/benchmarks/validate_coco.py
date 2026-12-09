@@ -17,7 +17,10 @@ MODELS = {
     "base": NODO_DIR / "yolo26s.pt",
     "openvino_fp32": BENCH_DIR / "models" / "fp32" / "yolo26s_openvino_model",
     "openvino_fp16": NODO_DIR / "yolo26s_openvino_model",
+    # INT8 viejo: calibrado con COCO val2017 (el mismo set del mAP), sesgado; solo de referencia
     "openvino_int8": BENCH_DIR / "models" / "int8" / "yolo26s_int8_openvino_model",
+    # INT8 nuevo: calibrado con coco128 (COCO train), el que usa el proyecto
+    "openvino_int8_clean": NODO_DIR / "yolo26s_int8_openvino_model",
 }
 
 
@@ -55,7 +58,8 @@ def validate_one(label: str, model_path: str) -> None:
         "n_images": int(getattr(metrics, "seen", 0)),
     }
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    (RESULTS_DIR / f"coco_val_{label}.json").write_text(json.dumps(output, indent=2))
+    (RESULTS_DIR / f"coco_val_{label}.json").write_text(
+        json.dumps(output, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(output, indent=2))
 
 

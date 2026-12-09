@@ -139,7 +139,7 @@ def run_worker(variant: str, video: str, n_frames: int, warmup: int, out_file: s
         "ram_mb_peak": max(sampler.rss_samples) if len(sampler.rss_samples) > 0 else None,
         "n_resource_samples": len(sampler.cpu_samples),
     }
-    Path(out_file).write_text(json.dumps(output))
+    Path(out_file).write_text(json.dumps(output, ensure_ascii=False), encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- orquestador
@@ -260,7 +260,7 @@ def main() -> None:
             if completed.returncode != 0:
                 print(f"Fallo {name} corrida {rep} (codigo {completed.returncode})")
                 sys.exit(completed.returncode)
-            run = json.loads(out_file.read_text())
+            run = json.loads(out_file.read_text(encoding="utf-8"))
             run["run"] = rep
             runs_by_variant[name].append(run)
             print(f"    fps={run['fps']:.2f} lat_mean={run['latency_mean_ms']:.2f} ms", flush=True)
@@ -290,7 +290,8 @@ def main() -> None:
         "runs": runs_by_variant,
         "medians": medians,
     }
-    (run_dir / "results.json").write_text(json.dumps(output, indent=2))
+    (run_dir / "results.json").write_text(
+        json.dumps(output, indent=2, ensure_ascii=False), encoding="utf-8")
 
     rows = []
     for name, runs in runs_by_variant.items():
