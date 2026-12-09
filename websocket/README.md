@@ -33,12 +33,12 @@ state │    │ command            │   HUB   │      detections     │
 | Cliente Python reutilizable (`client.py`), con reconexión automática opcional | Implementado y probado |
 | Simuladores: Unity, visión y control falsos (`sim/`) | Implementado y probado |
 | Monitor web en vivo (`monitor.html`): mapa, detecciones, latencia, enviar misión | Implementado; probado a mano en el navegador |
-| Nodo de visión conectado al hub (`vision_node.py`) | Implementado; probado solo con el detector falso |
+| Nodo de visión conectado al hub (`vision_node.py`) | Implementado y probado de punta a punta con el modelo real (YOLO26s OpenVINO FP16, CPU) y frames de un video con personas (`fake_unity --video`): detecciones llegan al hub, al control y al monitor; ~80 ms de inferencia por frame con hub + control + Unity falso corriendo en la misma máquina |
 | Validación estricta: números finitos, rangos de detección, versión del protocolo, 4 MiB por mensaje, un solo control | Implementado y probado |
-| Pruebas automáticas (81) | Implementado |
-| Cliente C# para Unity | **Pendiente** (Unity) |
-| Conectar `control_central` (SwarmModel) al hub | **Pendiente** (control) |
-| Probar `vision_node.py` con el modelo YOLO/OpenVINO real | **Pendiente** (visión) |
+| Pruebas automáticas (84) | Implementado |
+| Cliente C# para Unity (`unity/Hub/`), se conecta solo a la escena | Implementado; probado en Unity 6000.3 con copias de `DroneManager` y `CameraSwitcher`, contra el hub y el control real |
+| Control central conectado al hub | Hecho en `control_central/control_node.py` |
+| Probar en la escena real de Unity (6000.6) | **Pendiente** |
 
 ## Cómo ejecutarlo
 
@@ -59,7 +59,13 @@ python server.py                                   # hub en ws://127.0.0.1:8766 
 python -m sim.fake_vision                          # o: python vision_node.py (modelo real)
 python -m sim.fake_control
 python -m sim.fake_unity --drones 3 --fps 5 --manual 2
+# con frames de un video real (para el modelo real; en ciclo, desfasado por dron):
+python -m sim.fake_unity --drones 3 --fps 5 --video ../nodo_vision/videoplayback.mp4
 ```
+
+`--video RUTA` usa los frames del video (redimensionados a `--width`/`--height`, 640x480
+por defecto; con un video 16:9 usa `--height 360` para no deformarlo) en lugar de las
+imágenes de color sólido. La pose de cámara sigue siendo la falsa de `fake_unity`.
 
 Si Unity u otro módulo corre en otra computadora, arranca el hub con
 `python server.py --host 0.0.0.0` y conéctalo a `ws://<IP de la máquina del hub>:8766`.
@@ -84,6 +90,43 @@ cada dron, los contadores del hub, la gráfica de latencia de visión y la lista
 detecciones con la pose de la cámara. Desde ahí también se puede **enviar la misión**.
 Para otro hub: `monitor.html?url=ws://192.168.1.20:8766`. Los frames no se ven en el
 monitor porque solo van a visión.
+
+## Unity: conectar la escena al hub
+
+Los scripts están en `unity/Hub/` (C#, sin paquetes extra; usan `ClientWebSocket` de .NET).
+**No hay que tocar la escena ni los scripts de Unity que ya existen:**
+
+1. Copiar la carpeta `unity/Hub/` a `Assets/Hub/` del proyecto de Unity.
+2. Arrancar el hub (`python server.py`) y darle Play.
+
+Al darle Play, `HubAutoSetup` busca el `DroneManager` y el `CameraSwitcher` de la escena:
+a cada dron de `drones` le pone un `HubDrone` (dron 0, 1, 2… en ese orden), a su cámara
+de `cameras` un `HubCamera`, y crea el `HubClient` que se conecta a `ws://localhost:8766`.
+En la consola debe salir `[Hub] Listo: 3 dron(es), 3 cámara(s)` y `[Hub] Conectado a ...`.
+
+- **Cámaras:** `HubCamera` no toca la cámara de pantalla. Crea una cámara hija copiada
+  de ella (`HubCapture`) que renderiza 640×480 a 5 FPS solo para visión, así que
+  `CameraSwitcher` sigue cambiando de cámara y visión recibe imágenes de los tres drones
+  aunque no se estén viendo.
+- **Manual:** `HubDrone` no lee el teclado. Si el `DroneManager` mueve o gira un dron
+  (WASD, Space/Ctrl, flechas), ese dron pasa a `manual`, control deja de moverlo y vuelve
+  a `auto` 2 s después de soltar las teclas.
+- **Sin órdenes:** si un dron en `auto` pasa 0.5 s sin `command`, frena y se queda flotando.
+- **H** oculta o muestra la vista de las cámaras con las cajas de YOLO.
+- Otra dirección del hub: variable de entorno `HUB_URL` o argumento `-hubUrl ws://IP:8766`.
+  Con `HUB_AUTO=0` no se conecta nada.
+
+Si se prefiere armarlo a mano, basta con poner un `HubDrone` en cualquier dron: entonces
+`HubAutoSetup` respeta los que haya y solo completa cámaras y `HubClient`.
+
+| Script | Qué hace |
+|---|---|
+| `HubAutoSetup` | Al darle Play conecta los drones y cámaras de la escena al hub |
+| `HubClient` | Conexión con el hub (y reconexión), manda `state` a 10 Hz y los frames, recibe `command`, `detections` y `mission` |
+| `HubDrone` | Aplica la velocidad de control, detecta el modo manual y frena sin órdenes |
+| `HubCamera` | Captura para visión con la pose de la cámara (`cam_pos`, `cam_rot`, `fov`) |
+| `HubCameraOverlay` | Muestra lo que ve cada dron con las cajas detectadas |
+| `HubMessages` | Los mensajes del protocolo para `JsonUtility` |
 
 ## Protocolo
 
@@ -229,6 +272,21 @@ Con un solo cliente, 3 cámaras a 10 FPS piden más de lo que visión procesa (~
 así que los frames esperan su turno. Estas cifras sirven para elegir FPS de cámara y
 número de clientes de visión una vez que se mida el modelo real.
 
+Medido con el modelo real (YOLO26s OpenVINO FP16 en CPU, un solo `vision_node.py`) y
+`fake_unity --drones 3 --video ../nodo_vision/videoplayback.mp4`, 65 s por corrida, con
+hub, visión, control y Unity falso en la misma máquina (el video es una multitud: ~13
+personas por frame):
+
+| FPS por dron | Frames recibidos / descartados | Inferencia (prom. / p95) | Latencia de visión en el hub (prom. / p95) | Captura → detección en Unity (prom. / p95) |
+|---|---|---|---|---|
+| 5 | 913 / 128 | 79.7 / 95.1 ms | 85.9 / 102.8 ms | 259.7 / 299.2 ms |
+| 10 | 1689 / 967 | 86.3 / 113.0 ms | 90.9 / 123.6 ms | 188.8 / 223.4 ms |
+
+`frames_expired`, `vision_timeouts` y `stale_detections` fueron 0 en ambas. Un solo nodo
+de visión procesa ~12 frames/s en esta máquina: a 5 FPS por dron (15 en total) ya
+descarta un poco, y a 10 FPS (30 en total) descarta más de la mitad; para 10 FPS o más
+hace falta un segundo `vision_node.py` o menos FPS.
+
 ## Estructura
 
 ```text
@@ -239,6 +297,7 @@ websocket/
 ├── vision_node.py    # Nodo de visión real: frames -> VisionDetector -> detections
 ├── demo.py           # Hub + simuladores en un solo comando, imprime métricas
 ├── monitor.html      # Monitor web en vivo (se conecta como "monitor")
+├── unity/Hub/        # Cliente C# para Unity (copiar a Assets/Hub/)
 ├── sim/
 │   ├── fake_unity.py    # Manda estado y frames, aplica comandos, mide latencia
 │   ├── fake_vision.py   # Detector falso con la misma interfaz que nodo_vision
@@ -259,17 +318,16 @@ websocket/
 
 ### Por acordar con el equipo
 
-Lo que falta para correr todo junto está en los otros módulos; el hub ya está listo:
+Lo que falta para correr todo junto:
 
-- [ ] **Unity (Valeria):** cliente C# que mande `state` y frames con `cam_pos`/`cam_rot`/`fov`,
-  aplique `command` (con el watchdog de 0.5 s) y deje los drones en `manual` con joystick.
-  Resolución y FPS de cada cámara (propuesta: 640×480 a 5 FPS).
-- [ ] **Visión (Santiago):** correr `vision_node.py` con el modelo exportado (reemplaza a
-  `nodo_vision/vision_server.py`, que llama a `detect_target_person`, un método que no
-  existe) y medir la latencia real.
-- [ ] **Control (Jazmín):** conectar el SwarmModel como cliente `control` con
-  `HubClient(..., reconnect=True)`; `state` y `command` ya están confirmados.
-- [ ] **Todos:** ¿todo corre en la misma computadora o en varias? (define `--host`).
+- [ ] **Unity:** copiar `unity/Hub/` a `Assets/Hub/` en el proyecto real y probar la
+  escena completa (está probado en Unity 6000.3; el proyecto usa 6000.6).
+- [x] **Visión (Santiago):** `vision_node.py` ya reemplaza a `nodo_vision/vision_server.py`
+  (que llama a `detect_target_person`, un método que no existe; quedó marcado como obsoleto,
+  se puede borrar) y está probado con el modelo real.
+- [x] **Control (Jazmín):** `control_central/control_node.py` ya está conectado.
+- [ ] **Todos:** confirmar que todo corre en una sola computadora (así el hub se queda con
+  su `--host` por defecto; si no, `--host 0.0.0.0`).
 
 ## Limitaciones conocidas
 

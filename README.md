@@ -109,6 +109,20 @@ cd control_central; python control_node.py
 cd websocket; python -m sim.fake_unity
 ```
 
+#### Con el modelo real de visión y un video con personas
+
+Cuatro terminales, en este orden (con el entorno virtual de `nodo_vision` activado, que ya trae `opencv`, `ultralytics`, `openvino` y `websockets`; para `control_central` falta `pip install Agentpy==0.1.5`):
+
+```bash
+(cd websocket && python server.py)                  # 1. hub en ws://127.0.0.1:8766
+(cd websocket && python vision_node.py)             # 2. nodo de visión con YOLO + OpenVINO (espera al warm-up)
+(cd control_central && python control_node.py)      # 3. control central
+(cd websocket && python -m sim.fake_unity --drones 3 --fps 5 \
+     --video ../nodo_vision/videoplayback.mp4)      # 4. Unity falso con frames de un video real
+```
+
+`--video` reemplaza las imágenes de color sólido (que el modelo nunca detecta) por frames del video, en ciclo y con un desfase distinto por dron. Los videos no se suben al repo (`*.mp4` está en `.gitignore`). La pose de cámara que manda `fake_unity` no corresponde a lo que muestra el video, así que la posición 3D estimada de las personas no tiene sentido físico: sirve para comprobar el flujo (detecciones → control → cambio de modo), no la geolocalización.
+
 Para ver los drones en vivo hay un monitor web (`websocket/monitor.html`); cómo abrirlo está en `websocket/README.md`.
 
 ---
@@ -149,10 +163,13 @@ python detector.py
 *(Para probar con un video, cambia el `0` en `cv2.VideoCapture(0)` por la ruta de tu archivo `.mp4` y presiona `ESC` para salir).*
 
 ### 2. Ejecución del nodo conectado por WebSocket
-Una vez que el servidor WebSocket esté activo en `ws://localhost:8766`, inicia el nodo de visión:
+Una vez que el hub WebSocket esté activo en `ws://localhost:8766`, inicia el nodo de visión conectado al hub (desde la raíz del repo):
 ```bash
-python vision_server.py
+cd websocket
+python vision_node.py
 ```
+`vision_node.py` carga el `VisionDetector` de `nodo_vision/` por su cuenta (se cambia a esa carpeta para resolver las rutas del modelo), así que se puede correr desde `websocket/` con el entorno virtual de `nodo_vision` activado.
+> `nodo_vision/vision_server.py` está **obsoleto** (llama a `detect_target_person`, un método que no existe). No lo uses.
 
 ---
 

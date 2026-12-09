@@ -2,6 +2,8 @@
 
 - Manda el estado de los drones ("state") a `--state-hz`.
 - Manda un frame JPEG por dron a `--fps` (con la pose de la cámara en la cabecera).
+  Con `--video RUTA` los frames salen de un video real (en ciclo) en vez de imágenes
+  sintéticas, para probar el nodo de visión con personas de verdad.
 - Aplica los comandos de velocidad que llegan de control e integra las posiciones.
   Si a un dron en auto no le llega comando en `COMMAND_TIMEOUT_S`, se queda flotando
   (así se debe comportar Unity si control se cae).
@@ -9,6 +11,7 @@
 
 Correr desde la carpeta websocket/:
     python -m sim.fake_unity --drones 3 --fps 5 --manual 2
+    python -m sim.fake_unity --drones 3 --fps 5 --video ../nodo_vision/videoplayback.mp4
 """
 import argparse
 import asyncio
@@ -46,13 +49,53 @@ def render_jpeg(drone_id, frame_id, width, height, quality=80):
     return buf.tobytes() if ok else PLACEHOLDER_JPEG
 
 
+class VideoFrames:
+    """Lee un video en ciclo infinito y entrega cada frame como JPEG.
+    Cada dron usa su propia instancia (su propio cv2.VideoCapture), con un desfase de
+    `offset` frames para que los drones no manden exactamente la misma imagen."""
+
+    def __init__(self, path, offset=0):
+        if cv2 is None:
+            raise RuntimeError("--video necesita OpenCV: pip install opencv-python")
+        self.cap = cv2.VideoCapture(str(path))
+        if self.cap.isOpened() == False:
+            raise ValueError(f"no se pudo abrir el video: {path}")
+        self.total = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if offset > 0 and self.total > 0:
+            self.cap.set(cv2.CAP_PROP_POS_FRAMES, offset % self.total)
+
+    def next_jpeg(self, width, height, quality=80):
+        ok, img = self.cap.read()
+        if ok == False:                              # se acabó el video: volver a empezar
+            self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            ok, img = self.cap.read()
+            if ok == False:
+                raise ValueError("el video no tiene frames legibles")
+        if img.shape[1] != width or img.shape[0] != height:
+            img = cv2.resize(img, (width, height))
+        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
+        if ok == False:
+            raise ValueError("no se pudo codificar el frame a JPEG")
+        return buf.tobytes()
+
+    def close(self):
+        self.cap.release()
+
+
 class FakeUnity:
-    def __init__(self, n_drones=3, fps=5.0, state_hz=10.0, width=640, height=480, manual=()):
+    def __init__(self, n_drones=3, fps=5.0, state_hz=10.0, width=640, height=480, manual=(),
+                 video=None):
         self.fps, self.state_hz = fps, state_hz
         self.width, self.height = width, height
         self.drones = [{"id": i, "pos": [10.0 * i, 10.0 + 4 * i, 0.0], "vel": [0.0, 0.0, 0.0],
                         "mode": "manual" if i in manual else "auto"} for i in range(n_drones)]
         self.frame_ids = [0] * n_drones
+        self.videos = None           # un lector de video por dron, si se pasó --video
+        if video is not None:
+            probe = VideoFrames(video)
+            shift = probe.total // max(1, n_drones) if probe.total > 0 else 30
+            probe.close()
+            self.videos = [VideoFrames(video, offset=i * shift) for i in range(n_drones)]
         self.last_command_ms = {}    # id -> cuándo llegó su último comando (reloj monótono)
         self.t = 0.0
         self.latencies_ms = []       # captura del frame -> detección de vuelta en Unity
@@ -85,8 +128,12 @@ class FakeUnity:
                     break
                 i = d["id"]
                 self.frame_ids[i] += 1
-                image = await asyncio.to_thread(render_jpeg, i, self.frame_ids[i],
-                                                self.width, self.height)
+                if self.videos is None:
+                    image = await asyncio.to_thread(render_jpeg, i, self.frame_ids[i],
+                                                    self.width, self.height)
+                else:
+                    image = await asyncio.to_thread(self.videos[i].next_jpeg,
+                                                    self.width, self.height)
                 header = P.frame_header(i, self.frame_ids[i], self.width, self.height,
                                         cam_pos=d["pos"], cam_rot=[0.7071, 0.0, 0.0, 0.7071],
                                         fov=60.0)
@@ -142,7 +189,8 @@ class FakeUnity:
 
 async def _main(args):
     stop = asyncio.Event()
-    sim = FakeUnity(args.drones, args.fps, args.state_hz, args.width, args.height, set(args.manual))
+    sim = FakeUnity(args.drones, args.fps, args.state_hz, args.width, args.height,
+                    set(args.manual), video=args.video)
     if args.duration:
         asyncio.get_running_loop().call_later(args.duration, stop.set)
     try:
@@ -160,6 +208,8 @@ def main():
     ap.add_argument("--width", type=int, default=640)
     ap.add_argument("--height", type=int, default=480)
     ap.add_argument("--manual", type=int, nargs="*", default=[], help="ids de drones en modo manual")
+    ap.add_argument("--video", default=None,
+                    help="ruta de un video: los frames salen de él (en ciclo) en vez de color sólido")
     ap.add_argument("--duration", type=float, default=0, help="segundos (0 = hasta Ctrl+C)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
