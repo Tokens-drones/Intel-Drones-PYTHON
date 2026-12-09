@@ -37,7 +37,7 @@ STATE = "state"            # unity -> control, monitor
 FRAME = "frame"            # unity -> vision  (binario)
 DETECTIONS = "detections"  # vision -> control, unity, monitor
 COMMAND = "command"        # control -> unity, monitor
-MISSION = "mission"        # cualquiera -> control, unity, monitor (descripción del objetivo)
+MISSION = "mission"        # cualquiera -> control, unity, vision, monitor (descripción del objetivo)
 ERROR = "error"            # hub -> cliente
 STATS = "stats"            # hub -> monitor (contadores y latencias, cada pocos segundos)
 

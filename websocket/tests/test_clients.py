@@ -1,6 +1,8 @@
 """Regresiones de los clientes: nodo de visión y Unity falso."""
 import asyncio
 
+import pytest
+
 import protocol as P
 import vision_node
 from sim.fake_unity import FakeUnity
@@ -87,3 +89,42 @@ def test_normalize_drops_only_the_malformed_detection():
     out = vision_node.normalize_detections([None, good, {"confidence": 0.5, "bounding_box": 7},
                                             {"bounding_box": [1, 2, 3, 4]}, ("a", "b")])
     assert out == [{**good, "class": "person"}]
+
+
+class MissionDetector:
+    def __init__(self, fail=False):
+        self.missions = []
+        self.fail = fail
+
+    def set_mission(self, description):
+        self.missions.append(description)
+        if self.fail:
+            raise RuntimeError("detector roto")
+
+    def detect_candidates(self, _frame):
+        return [{"confidence": 0.9, "bounding_box": [1, 2, 3, 4]}]
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_vision_node_passes_mission_to_detector_and_keeps_working(monkeypatch, fail):
+    monkeypatch.setattr(vision_node, "decode_jpeg", lambda _b: object())
+    detector = MissionDetector(fail=fail)
+
+    async def scenario():
+        async with running_hub() as (_, url):
+            unity = await connect("unity", url)
+            control = await connect("control", url)
+            stop = asyncio.Event()
+            node = asyncio.create_task(vision_node.run(detector, url, stop=stop))
+            await asyncio.sleep(0.2)
+            await control.send(P.mission("Persona con chaqueta naranja"))
+            await asyncio.sleep(0.2)
+            await unity.send_frame(*frame(0, 1, payload=b"no es jpeg"))
+            reply = await control.recv(timeout=3)
+            stop.set()
+            await node
+            return reply
+
+    reply = asyncio.run(asyncio.wait_for(scenario(), 15))
+    assert detector.missions == ["Persona con chaqueta naranja"]
+    assert reply["type"] == "detections" and len(reply["detections"]) == 1

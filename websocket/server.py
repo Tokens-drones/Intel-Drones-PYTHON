@@ -7,7 +7,7 @@ según su tipo:
     frame       unity   -> UN cliente de visión libre (binario, el más reciente por dron)
     detections  vision  -> control, unity, monitor   (+ la pose de cámara del frame)
     command     control -> unity, monitor
-    mission     todos   -> control, unity, monitor
+    mission     todos   -> control, unity, vision, monitor
 
 Frames: el hub guarda **solo el frame más reciente de cada dron**. Si visión va lenta,
 los frames viejos se descartan en lugar de hacer fila; así la latencia no crece. Cada
@@ -52,7 +52,7 @@ ROUTES = {
     P.STATE: (P.CONTROL, P.MONITOR),
     P.DETECTIONS: (P.CONTROL, P.UNITY, P.MONITOR),
     P.COMMAND: (P.UNITY, P.MONITOR),
-    P.MISSION: (P.CONTROL, P.UNITY, P.MONITOR),
+    P.MISSION: (P.CONTROL, P.UNITY, P.VISION, P.MONITOR),
 }
 
 

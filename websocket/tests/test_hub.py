@@ -405,3 +405,17 @@ def test_vision_that_stops_reading_does_not_take_frames():
         server.broadcast = original
     assert sent == [[fast]]
     assert slow not in hub.in_flight and fast in hub.in_flight
+
+
+def test_mission_reaches_vision_and_is_replayed_to_late_vision():
+    async def scenario():
+        async with running_hub() as (_, url):
+            vision = await connect("vision", url)
+            monitor = await connect("monitor", url)
+            await monitor.send(P.mission("Persona con chaqueta naranja, cuadrante Norte"))
+            msg = await vision.recv(timeout=2)
+            assert msg["type"] == "mission" and "naranja" in msg["description"]
+            late = await connect("vision", url)
+            msg = await late.recv(timeout=2)
+            assert msg["type"] == "mission" and "naranja" in msg["description"]
+    run(scenario())
