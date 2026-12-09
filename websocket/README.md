@@ -171,7 +171,7 @@ opera la demo cargue la descripción de Intel desde `monitor.html`.
 | `frame` (binario) | unity | **un** cliente de visión libre |
 | `detections` | vision | control, unity, monitor |
 | `command` | control | unity, monitor |
-| `mission` | cualquiera | control, unity, monitor (y a quien se conecte después) |
+| `mission` | cualquiera | control, unity, vision, monitor (y a quien se conecte después) |
 | `error` | hub | el cliente que mandó algo inválido |
 | `stats` | hub | monitor |
 
@@ -336,6 +336,9 @@ Lo que falta para correr todo junto:
   (que llama a `detect_target_person`, un método que no existe; quedó marcado como obsoleto,
   se puede borrar) y está probado con el modelo real.
 - [x] **Control (Jazmín):** `control_central/control_node.py` ya está conectado.
+- [ ] **Filtro por descripción (Santiago/Abraham):** la misión (ej. "Persona con chaqueta
+  naranja") ya le llega a visión. `vision_node.py` se la pasa al detector si tiene un método
+  `set_mission(description)`; falta que el detector la use (por ejemplo, filtrar por color de ropa).
 - [ ] **Todos:** confirmar que todo corre en una sola computadora (así el hub se queda con
   su `--host` por defecto; si no, `--host 0.0.0.0`).
 

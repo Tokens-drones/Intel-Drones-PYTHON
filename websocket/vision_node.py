@@ -5,6 +5,8 @@ Con el detector real (YOLO + OpenVINO de nodo_vision/):
 
 El detector solo necesita un método `detect_candidates(frame_bgr) -> list[dict]` con
 "confidence" y "bounding_box", que es la interfaz de nodo_vision/detector.py.
+Si además tiene `set_mission(description)`, se le pasa el texto de cada misión que llega
+(ej. "Persona con chaqueta naranja, cuadrante Norte") para que pueda filtrar por él.
 sim/fake_vision.py usa este mismo loop con un detector falso.
 """
 import argparse
@@ -51,6 +53,18 @@ def normalize_detections(dets):
     return out
 
 
+def apply_mission(detector, description):
+    """Pasa la misión al detector si sabe usarla; un error ahí no debe tumbar el nodo."""
+    log.info("misión: %s", description)
+    set_mission = getattr(detector, "set_mission", None)
+    if not callable(set_mission):
+        return
+    try:
+        set_mission(description)
+    except Exception:
+        log.exception("el detector falló al recibir la misión")
+
+
 def decode_jpeg(image_bytes):
     if cv2 is None:
         return None
@@ -72,6 +86,9 @@ async def run(detector, url, name="vision", stop=None, reconnect=False):
                 break
             except P.ProtocolError as e:
                 log.warning("mensaje inválido del hub: %s", e)
+                continue
+            if msg["type"] == P.MISSION:
+                apply_mission(detector, msg["description"])
                 continue
             if msg["type"] != P.FRAME:
                 continue
