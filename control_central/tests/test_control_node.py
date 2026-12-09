@@ -1,5 +1,6 @@
 """Pruebas con red real: el hub de websocket/, el Unity falso y el nodo de control."""
 import asyncio
+import gc
 import socket
 
 import control_node                         # agrega ../websocket al path (protocol, client, server, sim)
@@ -121,3 +122,26 @@ def test_stop_ends_the_node_even_if_the_hub_never_shows_up():
         await asyncio.wait_for(node, 5)
 
     run(scenario())
+
+
+def test_cancelling_the_node_leaves_no_orphan_tasks():
+    """Ctrl+C cancela la tarea principal; las tareas internas no deben quedar con una excepción
+    sin recoger (asyncio la reporta como "Task exception was never retrieved")."""
+    async def scenario():
+        reported = []
+        asyncio.get_running_loop().set_exception_handler(lambda loop, ctx: reported.append(ctx.get("message")))
+        hub = Hub()
+        server = await start(hub, "127.0.0.1", 0)
+        url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        node = asyncio.create_task(control_node.run(url, retry_delay=0.2))
+        assert await wait_for(lambda: has_control(hub), 6)
+        node.cancel()
+        await asyncio.gather(node, return_exceptions=True)
+        await asyncio.sleep(0.3)
+        gc.collect()                                    # aquí es cuando asyncio reporta las tareas huérfanas
+        await asyncio.sleep(0.1)
+        server.close()
+        await server.wait_closed()
+        return reported
+
+    assert run(scenario()) == []

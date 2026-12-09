@@ -8,6 +8,7 @@ from controller import SwarmController
 from navigator import Navigator
 from obstacles import boxes_from_dicts
 from verification import VerificationPolicy
+from coverage_report import coverage_gaps
 from fake_vision import FakeVision, FakeTarget
 from messages import MessageBus
 from drone_agent import DroneAgent
@@ -54,6 +55,10 @@ class SwarmModel(ap.Model):
         self.agents.decide_mode()
         self.agents.decide_motion()
         self.agents.act()
+
+    def coverage_gaps(self):
+        """Waypoints de SEARCH saltados por inalcanzables, por dron (ver coverage_report)."""
+        return coverage_gaps([a.state for a in self.agents])
 
     def step(self):
         self.run_agents()

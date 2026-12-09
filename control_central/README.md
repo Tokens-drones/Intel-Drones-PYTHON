@@ -22,11 +22,12 @@ dudosas y convergen al objetivo confirmado. Se puede probar completo **sin Unity
 | **Ruta más corta con A\* en 3D** que rodea obstáculos (cajas) | Implementado y probado (comparado contra Dijkstra) |
 | La separación entre drones no empuja contra edificios | Implementado y probado |
 | Un dron dentro del margen de un edificio planea la salida (no se rinde) | Implementado y probado |
+| Carriles de `SEARCH` bloqueados por un edificio: se acortan hasta el obstáculo, y lo que queda sin cubrir se avisa y se cuenta | Implementado y probado |
 | De caja 2D del detector a punto 3D en el suelo (`geolocation.py`) | Implementado y probado |
 | Adaptador que une los mensajes del hub con los agentes (`control_adapter.py`) | Implementado y probado con un mundo simulado |
 | Simulación offline con gráfica de trayectorias | Implementado |
 | Proceso de red que se conecta al hub (`control_node.py`), con reconexión automática | Implementado; probado con el hub real y el Unity falso de `websocket/` |
-| Pruebas automáticas (116 en esta carpeta) | Implementado |
+| Pruebas automáticas (123 en esta carpeta) | Implementado |
 | Probado con Unity real | **Pendiente** (depende de Unity) |
 | Probado con el detector real (YOLO/OpenVINO) | **Pendiente** (hoy hay visión falsa y un mundo simulado) |
 
@@ -46,6 +47,8 @@ control_central/
 ├── controller.py      # SwarmController: produce una orden de velocidad por dron
 ├── detections.py      # Detection y best_detection: lee mensajes de visión
 ├── geolocation.py     # Caja 2D + pose de cámara -> punto 3D en el suelo (convenciones de Unity)
+├── lane_repair.py     # Acorta un carril de SEARCH cuyo extremo quedó dentro de un edificio
+├── coverage_report.py # Resumen de carriles acortados y waypoints saltados (zonas sin cubrir), por dron
 ├── verification.py    # VerificationPolicy: decide el modo y reporta CONFIRMED / DISCARDED
 ├── rejected.py        # RejectedZones: memoria de un agente sobre lugares descartados
 ├── messages.py        # Message y MessageBus: comunicación entre agentes
@@ -66,6 +69,7 @@ control_central/
     ├── test_obstacles.py        test_pathfinding.py    test_navigation.py
     ├── test_geolocation.py      test_hub_vision.py     test_control_adapter.py
     ├── test_control_node.py     # con red real: hub + Unity falso + este nodo
+    ├── test_coverage_gaps.py    # carriles acortados o saltados: reparación, aviso, conteo y reporte
     └── world_sim.py             # mundo simulado (drones, cámara, detector) para probar el adaptador
 ```
 
@@ -78,16 +82,35 @@ de `nodo_vision`.
 
 ## Cómo ejecutarlo
 
+**macOS / Linux**
+
 ```bash
 cd control_central
 python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 python3 main.py                  # simulación + gráfica
 python3 -m pytest -q             # pruebas (correrlas desde control_central/)
 ```
 
+**Windows (PowerShell)**
+
+```powershell
+cd control_central
+python -m venv .venv
+.venv\Scripts\Activate.ps1      # si bloquea scripts: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+pip install -r requirements.txt
+python main.py                   # simulación + gráfica
+python -m pytest -q              # pruebas (correrlas desde control_central\)
+```
+
+En Windows usa `python` (o `py`) y no `python3`, que suele ser un acceso directo a la
+Microsoft Store. En `cmd` el activador es `.venv\Scripts\activate.bat`. Estos comandos de
+Windows no se han corrido todavía en una máquina Windows.
+
 Para conectarlo al hub (una terminal cada uno; el hub y el Unity falso son de `websocket/`):
+
+**macOS / Linux**
 
 ```bash
 # terminal 1, desde websocket/
@@ -96,6 +119,17 @@ python3 server.py
 python3 control_node.py --width 90 --depth 60            # --url ws://127.0.0.1:8766 por defecto
 # terminal 3, desde websocket/ (o Unity)
 python3 -m sim.fake_unity
+```
+
+**Windows (PowerShell)**
+
+```powershell
+# ventana 1, desde websocket\
+python server.py
+# ventana 2, desde control_central\
+python control_node.py --width 90 --depth 60             # --url ws://127.0.0.1:8766 por defecto
+# ventana 3, desde websocket\ (o Unity)
+python -m sim.fake_unity
 ```
 
 Opciones de `control_node.py`: `--url`, `--hz` (10), `--width`, `--depth`, `--origin-x`,
@@ -179,7 +213,7 @@ recta. El `Navigator` guarda **una ruta por dron** y la reutiliza.
 - **Replaneo:** si la meta se mueve más de 1.5 m, o el dron se desvía más de 4 m de su ruta.
   Si la meta solo se corrige un poco (estimación nueva del objetivo), se ajusta el último punto.
 - **Meta dentro de un edificio:** en `VERIFY` y `CONVERGE` se va al punto libre más
-  cercano; en `SEARCH` ese waypoint se salta (ver limitaciones).
+  cercano; en `SEARCH` ese waypoint se salta y queda registrado (ver más abajo).
 - **Dron dentro del margen** (lo empujó algo, o la posición tiene ruido): sale por el vóxel
   libre más cercano en vez de declarar la meta inalcanzable.
 - **La separación entre drones no empuja contra edificios:** se le quita la parte que
@@ -188,6 +222,28 @@ recta. El `Navigator` guarda **una ruta por dron** y la reutiliza.
   adentro del margen de 2.5 m).
 - **Costo medido:** con 2 edificios y los 3 drones planeando a la vez, el peor tick fue de
   23 ms (mediana 0.1 ms). Hay que repetir la medición con los edificios reales.
+
+### Zonas sin cubrir en `SEARCH`
+
+Cada carril del zigzag son dos waypoints (inicio y fin). Si uno no se puede alcanzar (cae
+dentro de un edificio o su margen, o A\* agota la búsqueda), antes se saltaba y el dron se iba
+en diagonal al carril siguiente: **se perdía el carril entero** (medido: volaba 11 m de un
+carril de 60 m). Ahora:
+
+1. **Se acorta el carril** (`lane_repair.py`): el waypoint se mueve a lo largo de su carril,
+   hacia el otro extremo, hasta el primer punto libre y alcanzable (se prueba cada 2 m). El dron
+   cubre todo el carril salvo lo que está dentro del edificio y su margen (medido: llega a
+   z = 51.8 m de un máximo de ~53.5 m con el edificio en z = 56-60 m).
+2. **Si el carril entero está bloqueado**, entonces sí se salta ese waypoint.
+3. **En los dos casos queda constancia:** un aviso en el log (`control.coverage`) y los
+   contadores `DroneState.adjusted` (carriles acortados y cuántos metros) y `DroneState.skipped`
+   (waypoints saltados). `adapter.coverage_gaps()` (por id de Unity) y `model.coverage_gaps()`
+   los resumen, y `control_node.py` imprime el resumen al cerrarse, por ejemplo
+   `cobertura: dron 0: carriles acortados: 1 (8 m sin cubrir)`.
+
+Se puede apagar con `ControlConfig(repair_lanes=False)` (así se hace el experimento de control
+en las pruebas). Lo que sigue sin cubrirse es el interior de los edificios y los carriles
+bloqueados de punta a punta: ningún dron puede volar ahí.
 
 ### Formato de los obstáculos
 
@@ -272,9 +328,9 @@ WebSocket.
 
 ### 2. Mejoras conocidas (no bloquean)
 
-- [ ] **Huecos de cobertura en silencio:** si un waypoint de `SEARCH` queda dentro de un
-  edificio o es inalcanzable, el dron lo salta sin avisar. Falta un contador o un log
-  para saber cuánta área quedó sin revisar.
+- [ ] **Carriles bloqueados de punta a punta:** se saltan y se avisan, pero nadie los
+  recorre por otro lado (por ejemplo, un edificio que cruza todo el sector de un dron). Se
+  podría repartir ese trabajo a otro dron o replantear los carriles alrededor del edificio.
 - [ ] **Drones que se conectan tarde:** el modelo se crea con el primer `state`; un dron
   que aparece después se ignora (con una advertencia).
 - [ ] **`plane_y` desde Unity:** hoy el suelo es `y = 0` fijo; con terreno irregular la

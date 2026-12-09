@@ -19,6 +19,13 @@ def lawnmower(x0, x1, z0, z1, alt, spacing):
     return pts
 
 
+def lane_partner(i, n):
+    """Índice del otro extremo del mismo carril: `lawnmower` genera los waypoints de dos en dos
+    (inicio y fin de cada carril). None si el carril quedó incompleto."""
+    j = i ^ 1
+    return j if j < n else None
+
+
 def plan_coverage(n, width, depth, cfg: ControlConfig, origin=(0.0, 0.0)):
     plans = []
     for i, (x0, x1, z0, z1) in enumerate(split_area(width, depth, n, origin)):
