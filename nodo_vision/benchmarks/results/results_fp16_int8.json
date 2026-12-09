@@ -1,0 +1,2379 @@
+{
+  "hardware": {
+    "cpu": "Intel(R) Core(TM) i9-14900HX",
+    "cores_note": "8 P-cores + 16 E-cores (24 núcleos físicos, 32 hilos)",
+    "logical_cores": 32,
+    "physical_cores": 24,
+    "ram_gb": 15.2,
+    "os": "Fedora Linux 45 (Workstation Edition)",
+    "kernel": "7.3.6-300.fc45.x86_64",
+    "gpus_pci": "Intel Corporation Raptor Lake-S UHD Graphics (rev 04); NVIDIA Corporation AD107M [GeForce RTX 4060 Max-Q / Mobile] (rev a1)",
+    "openvino_devices": {
+      "CPU": "Intel(R) Core(TM) i9-14900HX",
+      "GPU": "NVIDIA GeForce RTX 4060 Laptop GPU (dGPU)"
+    }
+  },
+  "versions": {
+    "python": "3.15.2",
+    "ultralytics": "8.4.230",
+    "openvino": "2026.5.0-23836-f36b4c17f38-releases/2026/5",
+    "nncf": "3.5.0",
+    "torch": "2.15.0+cpu",
+    "opencv": "5.1.0",
+    "numpy": "2.5.5"
+  },
+  "disk_mb": {
+    "fp16": 19.521173,
+    "int8": 10.483112,
+    "int8_old": 10.483133
+  },
+  "calibration": {
+    "images": 128,
+    "dataset": "coco128 (COCO train2017)",
+    "export": "int8=True, data=coco128.yaml, imgsz=640, batch=1, estático",
+    "ultralytics_warning": ">300 images recommended for INT8 calibration, found 128 images",
+    "calibration_stats_collected": "128/128"
+  },
+  "letterbox_check": {
+    "raw_frame_shape": [
+      360,
+      640,
+      3
+    ],
+    "tensor_shape": {
+      "pt": [
+        1,
+        3,
+        384,
+        640
+      ],
+      "fp16": [
+        1,
+        3,
+        640,
+        640
+      ],
+      "int8": [
+        1,
+        3,
+        640,
+        640
+      ]
+    },
+    "extra_pixels_openvino_vs_pt_percent": 66.66666666666667
+  },
+  "coco_val": {
+    "openvino_fp16": {
+      "model": "openvino_fp16",
+      "precision": 0.8425824022602815,
+      "recall": 0.714697093931978,
+      "map50": 0.8177640506326883,
+      "map50_95": 0.5953857744975205,
+      "speed_ms_per_image": {
+        "preprocess": 0.6539509103939054,
+        "inference": 56.324528616811584,
+        "loss": 0.001288851814751979,
+        "postprocess": 0.8419187412124302
+      },
+      "save_dir": "/home/santiagoty_/VsCodeProjects/Intel-Drones-PYTHON/nodo_vision/benchmarks/runs/coco_val/openvino_fp16",
+      "n_images": 0
+    },
+    "openvino_int8_clean": {
+      "model": "openvino_int8_clean",
+      "precision": 0.8334975590482743,
+      "recall": 0.7167115152639881,
+      "map50": 0.8148140674107011,
+      "map50_95": 0.5885373162575546,
+      "speed_ms_per_image": {
+        "preprocess": 0.7069032713865453,
+        "inference": 19.304290692586804,
+        "loss": 0.0011014977972081397,
+        "postprocess": 0.9065735009804484
+      },
+      "save_dir": "/home/santiagoty_/VsCodeProjects/Intel-Drones-PYTHON/nodo_vision/benchmarks/runs/coco_val/openvino_int8_clean",
+      "n_images": 0
+    },
+    "openvino_int8": {
+      "model": "openvino_int8",
+      "precision": 0.8343518787443865,
+      "recall": 0.7172682564721166,
+      "map50": 0.8144621065826186,
+      "map50_95": 0.5877171307441007,
+      "speed_ms_per_image": {
+        "preprocess": 0.720620891033468,
+        "inference": 19.736586355224425,
+        "loss": 0.0011286030196060893,
+        "postprocess": 0.9482947469557984
+      },
+      "save_dir": "/home/santiagoty_/VsCodeProjects/Intel-Drones-PYTHON/nodo_vision/benchmarks/runs/coco_val/openvino_int8",
+      "n_images": 0
+    }
+  },
+  "benchmark_app": {
+    "niter": 1000,
+    "gpu": {
+      "available": false,
+      "reason": "los dispositivos GPU de OpenVINO no son Intel: {'GPU': 'NVIDIA GeForce RTX 4060 Laptop GPU (dGPU)'}"
+    },
+    "results": [
+      {
+        "count_line": "[ INFO ] Count:            1000 iterations",
+        "iterations": 1000,
+        "duration_ms": 52634.04,
+        "latency_median_ms": 51.32,
+        "latency_mean_ms": 52.34,
+        "latency_min_ms": 41.14,
+        "latency_max_ms": 127.49,
+        "throughput_fps": 19.0,
+        "threads": 24,
+        "streams": 1,
+        "infer_requests": 1,
+        "core_type": "SchedulingCoreType.ANY_CORE",
+        "hyper_threading": "False",
+        "compile_ms": 202.41,
+        "first_inference_ms": 49.37,
+        "name": "fp16_cpu_latency_default",
+        "ok": true,
+        "model": "fp16",
+        "device": "cpu",
+        "hint": "latency",
+        "cores": "default"
+      },
+      {
+        "count_line": "[ INFO ] Count:            1000 iterations",
+        "iterations": 1000,
+        "duration_ms": 42121.7,
+        "latency_median_ms": 303.81,
+        "latency_mean_ms": 335.85,
+        "latency_min_ms": 163.21,
+        "latency_max_ms": 609.26,
+        "throughput_fps": 23.74,
+        "threads": 32,
+        "streams": 8,
+        "infer_requests": 8,
+        "core_type": "SchedulingCoreType.ANY_CORE",
+        "hyper_threading": "True",
+        "compile_ms": 212.81,
+        "first_inference_ms": 68.29,
+        "name": "fp16_cpu_throughput_default",
+        "ok": true,
+        "model": "fp16",
+        "device": "cpu",
+        "hint": "throughput",
+        "cores": "default"
+      },
+      {
+        "count_line": "[ INFO ] Count:            1000 iterations",
+        "iterations": 1000,
+        "duration_ms": 58872.73,
+        "latency_median_ms": 56.78,
+        "latency_mean_ms": 58.5,
+        "latency_min_ms": 52.13,
+        "latency_max_ms": 96.37,
+        "throughput_fps": 16.99,
+        "threads": 8,
+        "streams": 1,
+        "infer_requests": 1,
+        "core_type": "SchedulingCoreType.PCORE_ONLY",
+        "hyper_threading": "False",
+        "compile_ms": 224.19,
+        "first_inference_ms": 68.85,
+        "name": "fp16_cpu_latency_pcore_only",
+        "ok": true,
+        "model": "fp16",
+        "device": "cpu",
+        "hint": "latency",
+        "cores": "pcore_only"
+      },
+      {
+        "count_line": "[ INFO ] Count:            1000 iterations",
+        "iterations": 1000,
+        "duration_ms": 55054.04,
+        "latency_median_ms": 54.42,
+        "latency_mean_ms": 54.7,
+        "latency_min_ms": 50.71,
+        "latency_max_ms": 87.94,
+        "throughput_fps": 18.16,
+        "threads": 8,
+        "streams": 1,
+        "infer_requests": 1,
+        "core_type": "SchedulingCoreType.ANY_CORE",
+        "hyper_threading": "False",
+        "compile_ms": 199.42,
+        "first_inference_ms": 55.7,
+        "name": "fp16_cpu_latency_threads_8",
+        "ok": true,
+        "model": "fp16",
+        "device": "cpu",
+        "hint": "latency",
+        "cores": "threads_8"
+      },
+      {
+        "count_line": "[ INFO ] Count:            1000 iterations",
+        "iterations": 1000,
+        "duration_ms": 19246.32,
+        "latency_median_ms": 18.91,
+        "latency_mean_ms": 18.97,
+        "latency_min_ms": 16.87,
+        "latency_max_ms": 23.97,
+        "throughput_fps": 51.96,
+        "threads": 8,
+        "streams": 1,
+        "infer_requests": 1,
+        "core_type": "SchedulingCoreType.ANY_CORE",
+        "hyper_threading": "False",
+        "compile_ms": 339.66,
+        "first_inference_ms": 14.87,
+        "name": "int8_cpu_latency_default",
+        "ok": true,
+        "model": "int8",
+        "device": "cpu",
+        "hint": "latency",
+        "cores": "default"
+      },
+      {
+        "count_line": "[ INFO ] Count:            1000 iterations",
+        "iterations": 1000,
+        "duration_ms": 13681.1,
+        "latency_median_ms": 79.17,
+        "latency_mean_ms": 108.9,
+        "latency_min_ms": 60.51,
+        "latency_max_ms": 270.71,
+        "throughput_fps": 73.09,
+        "threads": 32,
+        "streams": 8,
+        "infer_requests": 8,
+        "core_type": "SchedulingCoreType.ANY_CORE",
+        "hyper_threading": "True",
+        "compile_ms": 392.32,
+        "first_inference_ms": 20.73,
+        "name": "int8_cpu_throughput_default",
+        "ok": true,
+        "model": "int8",
+        "device": "cpu",
+        "hint": "throughput",
+        "cores": "default"
+      },
+      {
+        "count_line": "[ INFO ] Count:            1000 iterations",
+        "iterations": 1000,
+        "duration_ms": 19164.49,
+        "latency_median_ms": 18.82,
+        "latency_mean_ms": 18.89,
+        "latency_min_ms": 17.22,
+        "latency_max_ms": 21.14,
+        "throughput_fps": 52.18,
+        "threads": 8,
+        "streams": 1,
+        "infer_requests": 1,
+        "core_type": "SchedulingCoreType.PCORE_ONLY",
+        "hyper_threading": "False",
+        "compile_ms": 328.5,
+        "first_inference_ms": 13.81,
+        "name": "int8_cpu_latency_pcore_only",
+        "ok": true,
+        "model": "int8",
+        "device": "cpu",
+        "hint": "latency",
+        "cores": "pcore_only"
+      },
+      {
+        "count_line": "[ INFO ] Count:            1000 iterations",
+        "iterations": 1000,
+        "duration_ms": 19041.0,
+        "latency_median_ms": 18.75,
+        "latency_mean_ms": 18.77,
+        "latency_min_ms": 17.19,
+        "latency_max_ms": 24.29,
+        "throughput_fps": 52.52,
+        "threads": 8,
+        "streams": 1,
+        "infer_requests": 1,
+        "core_type": "SchedulingCoreType.ANY_CORE",
+        "hyper_threading": "False",
+        "compile_ms": 340.47,
+        "first_inference_ms": 13.7,
+        "name": "int8_cpu_latency_threads_8",
+        "ok": true,
+        "model": "int8",
+        "device": "cpu",
+        "hint": "latency",
+        "cores": "threads_8"
+      }
+    ]
+  },
+  "video_ultra": {
+    "available": true,
+    "suite": "ultra",
+    "conditions": {
+      "video": "videoplayback.mp4",
+      "frames_measured": 1000,
+      "warmup_frames": 20,
+      "repeats": 5,
+      "input_to_predict": "letterbox 640x640 aplicado antes de predict",
+      "imgsz": 640,
+      "conf": 0.3,
+      "classes": [
+        0
+      ]
+    },
+    "runs": {
+      "fp16_cpu_default": [
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 0.9568241789966123,
+          "compile_seconds": null,
+          "total_time_s": 54.350250498002424,
+          "latency_mean_ms": 54.33708900507918,
+          "latency_p95_ms": 65.32747500023106,
+          "fps": 18.39917922801025,
+          "speed_preprocess_ms": 1.9887461219732359,
+          "speed_inference_ms": 51.38444940593399,
+          "speed_postprocess_ms": 0.7060674080057652,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1574.3857933579336,
+          "cpu_percent_peak": 1715.9,
+          "ram_mb_mean": 1053.808009974631,
+          "ram_mb_peak": 1058.7734375,
+          "n_resource_samples": 542,
+          "run": 1
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.0909316230026889,
+          "compile_seconds": null,
+          "total_time_s": 56.70379788900027,
+          "latency_mean_ms": 56.69023427705906,
+          "latency_p95_ms": 73.13586899908842,
+          "fps": 17.635503039100417,
+          "speed_preprocess_ms": 2.0780247599504946,
+          "speed_inference_ms": 53.61579970594539,
+          "speed_postprocess_ms": 0.7319012989391922,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1551.6060070671379,
+          "cpu_percent_peak": 1722.9,
+          "ram_mb_mean": 1053.901308524735,
+          "ram_mb_peak": 1059.16015625,
+          "n_resource_samples": 566,
+          "run": 2
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 0.9691728260004311,
+          "compile_seconds": null,
+          "total_time_s": 55.536349965001136,
+          "latency_mean_ms": 55.523321623932134,
+          "latency_p95_ms": 68.03687299907324,
+          "fps": 18.006224763244205,
+          "speed_preprocess_ms": 2.007329989944992,
+          "speed_inference_ms": 52.54738433098464,
+          "speed_postprocess_ms": 0.7089473179075867,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1562.8245487364622,
+          "cpu_percent_peak": 1695.0,
+          "ram_mb_mean": 1053.9165656024368,
+          "ram_mb_peak": 1059.2109375,
+          "n_resource_samples": 554,
+          "run": 3
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 0.9670562959981908,
+          "compile_seconds": null,
+          "total_time_s": 56.88082110100004,
+          "latency_mean_ms": 56.867296544056444,
+          "latency_p95_ms": 69.65429300180404,
+          "fps": 17.58061822322074,
+          "speed_preprocess_ms": 2.0708317390162847,
+          "speed_inference_ms": 53.79643550099354,
+          "speed_postprocess_ms": 0.7309085140295792,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1555.7963028169015,
+          "cpu_percent_peak": 1734.3,
+          "ram_mb_mean": 1054.1015349911972,
+          "ram_mb_peak": 1059.2421875,
+          "n_resource_samples": 568,
+          "run": 4
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 0.9920259579994308,
+          "compile_seconds": null,
+          "total_time_s": 57.6552279259995,
+          "latency_mean_ms": 57.64148552401821,
+          "latency_p95_ms": 70.75988100041286,
+          "fps": 17.344480907845863,
+          "speed_preprocess_ms": 2.0899650820792885,
+          "speed_inference_ms": 54.55815561192139,
+          "speed_postprocess_ms": 0.7287349400066887,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1540.9109565217393,
+          "cpu_percent_peak": 1715.4,
+          "ram_mb_mean": 1054.0689130434782,
+          "ram_mb_peak": 1059.2421875,
+          "n_resource_samples": 575,
+          "run": 5
+        }
+      ],
+      "int8_cpu_default": [
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1032352399997762,
+          "compile_seconds": null,
+          "total_time_s": 22.51311512600296,
+          "latency_mean_ms": 22.498401699005626,
+          "latency_p95_ms": 23.64686500004609,
+          "fps": 44.41855311462367,
+          "speed_preprocess_ms": 1.4550155279903265,
+          "speed_inference_ms": 19.97881950304145,
+          "speed_postprocess_ms": 0.7653041200137523,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 694.7893333333334,
+          "cpu_percent_peak": 726.7,
+          "ram_mb_mean": 1009.4755034722223,
+          "ram_mb_peak": 1010.078125,
+          "n_resource_samples": 225,
+          "run": 1
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.0818515150021994,
+          "compile_seconds": null,
+          "total_time_s": 23.94546716399782,
+          "latency_mean_ms": 23.930771684965293,
+          "latency_p95_ms": 28.14281300015864,
+          "fps": 41.76155733990052,
+          "speed_preprocess_ms": 2.452350853000098,
+          "speed_inference_ms": 20.36646525800097,
+          "speed_postprocess_ms": 0.8034403220117383,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 652.9878661087866,
+          "cpu_percent_peak": 687.0,
+          "ram_mb_mean": 1008.7076196391214,
+          "ram_mb_peak": 1014.265625,
+          "n_resource_samples": 239,
+          "run": 2
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1296817910006212,
+          "compile_seconds": null,
+          "total_time_s": 23.19047894799951,
+          "latency_mean_ms": 23.17626428607764,
+          "latency_p95_ms": 24.868037002306664,
+          "fps": 43.12114476989978,
+          "speed_preprocess_ms": 2.4288790100945334,
+          "speed_inference_ms": 19.663650373968267,
+          "speed_postprocess_ms": 0.7829699109679495,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 662.4138528138528,
+          "cpu_percent_peak": 688.0,
+          "ram_mb_mean": 1006.9991714015151,
+          "ram_mb_peak": 1012.15625,
+          "n_resource_samples": 231,
+          "run": 3
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1016775200005213,
+          "compile_seconds": null,
+          "total_time_s": 22.925698119001026,
+          "latency_mean_ms": 22.910821227978886,
+          "latency_p95_ms": 25.30982800089987,
+          "fps": 43.619173331572,
+          "speed_preprocess_ms": 1.4679169999617443,
+          "speed_inference_ms": 20.333250661009515,
+          "speed_postprocess_ms": 0.800091401048121,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 690.1886462882096,
+          "cpu_percent_peak": 717.5,
+          "ram_mb_mean": 1010.2199269923581,
+          "ram_mb_peak": 1010.66796875,
+          "n_resource_samples": 229,
+          "run": 4
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.082333591999486,
+          "compile_seconds": null,
+          "total_time_s": 23.378820085999905,
+          "latency_mean_ms": 23.364027587052988,
+          "latency_p95_ms": 25.66839499922935,
+          "fps": 42.77375831292858,
+          "speed_preprocess_ms": 2.405268857961346,
+          "speed_inference_ms": 19.85235225695942,
+          "speed_postprocess_ms": 0.7975372180444538,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 657.7257510729614,
+          "cpu_percent_peak": 696.9,
+          "ram_mb_mean": 1010.1976260729614,
+          "ram_mb_peak": 1014.85546875,
+          "n_resource_samples": 233,
+          "run": 5
+        }
+      ]
+    },
+    "medians": {
+      "fp16_cpu_default": {
+        "latency_mean_ms": 56.69023427705906,
+        "latency_p95_ms": 69.65429300180404,
+        "fps": 17.635503039100417,
+        "speed_preprocess_ms": 2.0708317390162847,
+        "speed_inference_ms": 53.61579970594539,
+        "speed_postprocess_ms": 0.7287349400066887,
+        "detections": 14930,
+        "conf_mean": 0.5877936995656237,
+        "cpu_percent_mean": 1555.7963028169015,
+        "cpu_percent_peak": 1715.9,
+        "ram_mb_mean": 1053.9165656024368,
+        "ram_mb_peak": 1059.2109375,
+        "total_time_s": 56.70379788900027,
+        "threads": 24,
+        "load_seconds": 0.9691728260004311,
+        "compile_seconds": null
+      },
+      "int8_cpu_default": {
+        "latency_mean_ms": 23.17626428607764,
+        "latency_p95_ms": 25.30982800089987,
+        "fps": 43.12114476989978,
+        "speed_preprocess_ms": 2.405268857961346,
+        "speed_inference_ms": 19.97881950304145,
+        "speed_postprocess_ms": 0.7975372180444538,
+        "detections": 16122,
+        "conf_mean": 0.5878616719347359,
+        "cpu_percent_mean": 662.4138528138528,
+        "cpu_percent_peak": 696.9,
+        "ram_mb_mean": 1009.4755034722223,
+        "ram_mb_peak": 1012.15625,
+        "total_time_s": 23.19047894799951,
+        "threads": 8,
+        "load_seconds": 1.1016775200005213,
+        "compile_seconds": null
+      }
+    }
+  },
+  "video_cores": {
+    "available": true,
+    "suite": "cores",
+    "conditions": {
+      "video": "videoplayback.mp4",
+      "frames_measured": 1000,
+      "warmup_frames": 20,
+      "repeats": 5,
+      "input_to_predict": "letterbox 640x640 aplicado antes de predict",
+      "imgsz": 640,
+      "conf": 0.3,
+      "classes": [
+        0
+      ]
+    },
+    "runs": {
+      "fp16_cpu_default": [
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.0159108509978978,
+          "compile_seconds": null,
+          "total_time_s": 55.683139519002,
+          "latency_mean_ms": 55.670100012041075,
+          "latency_p95_ms": 68.76669399935054,
+          "fps": 17.958757509690123,
+          "speed_preprocess_ms": 1.2197721779666608,
+          "speed_inference_ms": 53.47810912802379,
+          "speed_postprocess_ms": 0.7133347389935807,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1572.1226618705034,
+          "cpu_percent_peak": 1735.7,
+          "ram_mb_mean": 1054.0901036982914,
+          "ram_mb_peak": 1054.80859375,
+          "n_resource_samples": 556,
+          "run": 1
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 0.9859123210007965,
+          "compile_seconds": null,
+          "total_time_s": 56.70335950599838,
+          "latency_mean_ms": 56.69015304292407,
+          "latency_p95_ms": 70.8519139989221,
+          "fps": 17.635639382076025,
+          "speed_preprocess_ms": 2.047290310008975,
+          "speed_inference_ms": 53.662454986009834,
+          "speed_postprocess_ms": 0.7171800310061371,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1549.2204946996467,
+          "cpu_percent_peak": 1715.9,
+          "ram_mb_mean": 1051.365945229682,
+          "ram_mb_peak": 1056.80078125,
+          "n_resource_samples": 566,
+          "run": 2
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 0.9772528760004207,
+          "compile_seconds": null,
+          "total_time_s": 57.470856626998284,
+          "latency_mean_ms": 57.4566428540129,
+          "latency_p95_ms": 71.46261299931211,
+          "fps": 17.40012344848583,
+          "speed_preprocess_ms": 1.2636901670375664,
+          "speed_inference_ms": 55.18647174792932,
+          "speed_postprocess_ms": 0.7416307059756946,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1559.9675958188154,
+          "cpu_percent_peak": 1745.6,
+          "ram_mb_mean": 1054.2539130553137,
+          "ram_mb_peak": 1054.96875,
+          "n_resource_samples": 574,
+          "run": 3
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.0038469549981528,
+          "compile_seconds": null,
+          "total_time_s": 61.02995651099991,
+          "latency_mean_ms": 61.016124695950566,
+          "latency_p95_ms": 83.1718270019337,
+          "fps": 16.38539591323094,
+          "speed_preprocess_ms": 2.1526973249565344,
+          "speed_inference_ms": 57.816157565044705,
+          "speed_postprocess_ms": 0.768707289975282,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1507.3513957307061,
+          "cpu_percent_peak": 1704.3,
+          "ram_mb_mean": 1051.314552545156,
+          "ram_mb_peak": 1056.6796875,
+          "n_resource_samples": 609,
+          "run": 4
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 24,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.0369863509986317,
+          "compile_seconds": null,
+          "total_time_s": 56.173548799000855,
+          "latency_mean_ms": 56.15985391304275,
+          "latency_p95_ms": 68.62444600119488,
+          "fps": 17.801973017196783,
+          "speed_preprocess_ms": 2.0227600889884343,
+          "speed_inference_ms": 53.174644039027044,
+          "speed_postprocess_ms": 0.703157490992453,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 1555.8319073083778,
+          "cpu_percent_peak": 1712.1,
+          "ram_mb_mean": 1053.8758425245098,
+          "ram_mb_peak": 1058.984375,
+          "n_resource_samples": 561,
+          "run": 5
+        }
+      ],
+      "fp16_cpu_pcore_only": [
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.182866061997629,
+          "compile_seconds": 0.18575268700078595,
+          "total_time_s": 57.935257435001404,
+          "latency_mean_ms": 57.917836980956054,
+          "latency_p95_ms": 60.74401500154636,
+          "fps": 17.260646526373304,
+          "speed_preprocess_ms": 1.5834760639918386,
+          "speed_inference_ms": 55.068184848085366,
+          "speed_postprocess_ms": 0.9128373509665835,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 734.9663778162911,
+          "cpu_percent_peak": 776.7,
+          "ram_mb_mean": 1051.9596986026863,
+          "ram_mb_peak": 1052.9140625,
+          "n_resource_samples": 577,
+          "run": 1
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1387033329992846,
+          "compile_seconds": 0.17193555599806132,
+          "total_time_s": 57.18515480800124,
+          "latency_mean_ms": 57.1680099250334,
+          "latency_p95_ms": 59.7732520000136,
+          "fps": 17.487055921374928,
+          "speed_preprocess_ms": 1.5561845730153436,
+          "speed_inference_ms": 54.379965416985215,
+          "speed_postprocess_ms": 0.8959750690482906,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 734.8138596491228,
+          "cpu_percent_peak": 777.2,
+          "ram_mb_mean": 1051.3106565241228,
+          "ram_mb_peak": 1052.28515625,
+          "n_resource_samples": 570,
+          "run": 2
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1226269120015786,
+          "compile_seconds": 0.16916547499931767,
+          "total_time_s": 56.26083972199922,
+          "latency_mean_ms": 56.243650648055336,
+          "latency_p95_ms": 58.68699400161859,
+          "fps": 17.77435255039356,
+          "speed_preprocess_ms": 1.5478378500083636,
+          "speed_inference_ms": 53.459257060010714,
+          "speed_postprocess_ms": 0.8963899350928841,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 737.0375,
+          "cpu_percent_peak": 767.4,
+          "ram_mb_mean": 1056.9943150111608,
+          "ram_mb_peak": 1057.79296875,
+          "n_resource_samples": 560,
+          "run": 3
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1236895460024243,
+          "compile_seconds": 0.16613773000062793,
+          "total_time_s": 56.441203258000314,
+          "latency_mean_ms": 56.42413855592167,
+          "latency_p95_ms": 59.629948998917826,
+          "fps": 17.717552820921725,
+          "speed_preprocess_ms": 1.5473498589381052,
+          "speed_inference_ms": 53.6465398180444,
+          "speed_postprocess_ms": 0.8901960640141624,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 735.1028469750889,
+          "cpu_percent_peak": 767.5,
+          "ram_mb_mean": 1056.837299822064,
+          "ram_mb_peak": 1057.66796875,
+          "n_resource_samples": 562,
+          "run": 4
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1358303999986674,
+          "compile_seconds": 0.16533746600180166,
+          "total_time_s": 55.36790760100121,
+          "latency_mean_ms": 55.35090715101978,
+          "latency_p95_ms": 56.77491199821816,
+          "fps": 18.061003988200508,
+          "speed_preprocess_ms": 1.522658142963337,
+          "speed_inference_ms": 52.60472557992762,
+          "speed_postprocess_ms": 0.8850103849581501,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 736.5983695652174,
+          "cpu_percent_peak": 776.5,
+          "ram_mb_mean": 1056.23095703125,
+          "ram_mb_peak": 1056.98828125,
+          "n_resource_samples": 552,
+          "run": 5
+        }
+      ],
+      "fp16_cpu_threads_8": [
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1635377230013546,
+          "compile_seconds": 0.16333191599915153,
+          "total_time_s": 55.54938856000081,
+          "latency_mean_ms": 55.53209348800374,
+          "latency_p95_ms": 58.82048700004816,
+          "fps": 18.00199832838602,
+          "speed_preprocess_ms": 1.525720569967234,
+          "speed_inference_ms": 52.786412256969925,
+          "speed_postprocess_ms": 0.880158677991858,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 735.6407942238267,
+          "cpu_percent_peak": 777.6,
+          "ram_mb_mean": 1056.815094765343,
+          "ram_mb_peak": 1057.96484375,
+          "n_resource_samples": 554,
+          "run": 1
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1259610280030756,
+          "compile_seconds": 0.16592652699910104,
+          "total_time_s": 54.67688845500015,
+          "latency_mean_ms": 54.65985622495646,
+          "latency_p95_ms": 56.21855299978051,
+          "fps": 18.28926312847912,
+          "speed_preprocess_ms": 1.506644489007158,
+          "speed_inference_ms": 51.957684217009955,
+          "speed_postprocess_ms": 0.8632388309306407,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 736.9732110091744,
+          "cpu_percent_peak": 777.5,
+          "ram_mb_mean": 1056.4019782110092,
+          "ram_mb_peak": 1057.69921875,
+          "n_resource_samples": 545,
+          "run": 2
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1452951639985258,
+          "compile_seconds": 0.17522035199726815,
+          "total_time_s": 54.56364887399832,
+          "latency_mean_ms": 54.54724778492891,
+          "latency_p95_ms": 56.119887998647755,
+          "fps": 18.327220056511628,
+          "speed_preprocess_ms": 1.5059122780003236,
+          "speed_inference_ms": 51.84580418698533,
+          "speed_postprocess_ms": 0.8636507039991557,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 737.1016544117647,
+          "cpu_percent_peak": 776.4,
+          "ram_mb_mean": 1055.655668370864,
+          "ram_mb_peak": 1056.4921875,
+          "n_resource_samples": 544,
+          "run": 3
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1310833690004074,
+          "compile_seconds": 0.1696985059970757,
+          "total_time_s": 55.1660629830003,
+          "latency_mean_ms": 55.14972171298723,
+          "latency_p95_ms": 57.136635998176644,
+          "fps": 18.12708658053331,
+          "speed_preprocess_ms": 1.517353348001052,
+          "speed_inference_ms": 52.418888281987165,
+          "speed_postprocess_ms": 0.8777444869374449,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 736.0034545454546,
+          "cpu_percent_peak": 776.0,
+          "ram_mb_mean": 1055.8220951704545,
+          "ram_mb_peak": 1056.8828125,
+          "n_resource_samples": 550,
+          "run": 4
+        },
+        {
+          "model": "fp16",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.161799820001761,
+          "compile_seconds": 0.161751779000042,
+          "total_time_s": 56.68268477399761,
+          "latency_mean_ms": 56.66559025006427,
+          "latency_p95_ms": 61.546740998892346,
+          "fps": 17.64207189527367,
+          "speed_preprocess_ms": 1.5217053620508523,
+          "speed_inference_ms": 53.930502410050394,
+          "speed_postprocess_ms": 0.8776259049554938,
+          "detections": 14930,
+          "conf_mean": 0.5877936995656237,
+          "cpu_percent_mean": 726.5538053097346,
+          "cpu_percent_peak": 766.0,
+          "ram_mb_mean": 1056.141592920354,
+          "ram_mb_peak": 1057.3984375,
+          "n_resource_samples": 565,
+          "run": 5
+        }
+      ],
+      "int8_cpu_default": [
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1152074199999333,
+          "compile_seconds": null,
+          "total_time_s": 21.856988824001746,
+          "latency_mean_ms": 21.843687475942716,
+          "latency_p95_ms": 23.11943200038513,
+          "fps": 45.75195641322162,
+          "speed_preprocess_ms": 2.3006408048931917,
+          "speed_inference_ms": 18.53935430299316,
+          "speed_postprocess_ms": 0.7216987430583686,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 663.05,
+          "cpu_percent_peak": 697.4,
+          "ram_mb_mean": 1007.3955884461009,
+          "ram_mb_peak": 1012.625,
+          "n_resource_samples": 218,
+          "run": 1
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.0984082120012317,
+          "compile_seconds": null,
+          "total_time_s": 22.75612147100037,
+          "latency_mean_ms": 22.741615713064675,
+          "latency_p95_ms": 24.314954000146827,
+          "fps": 43.9442196366532,
+          "speed_preprocess_ms": 2.3835845929461357,
+          "speed_inference_ms": 19.275087724054174,
+          "speed_postprocess_ms": 0.7810453469610366,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 659.6541850220265,
+          "cpu_percent_peak": 688.0,
+          "ram_mb_mean": 1008.2841237610132,
+          "ram_mb_peak": 1013.4609375,
+          "n_resource_samples": 227,
+          "run": 2
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.107139826999628,
+          "compile_seconds": null,
+          "total_time_s": 22.32336112000121,
+          "latency_mean_ms": 22.309930017032457,
+          "latency_p95_ms": 24.88794999953825,
+          "fps": 44.79612163349467,
+          "speed_preprocess_ms": 2.3310576919466257,
+          "speed_inference_ms": 18.948313746001077,
+          "speed_postprocess_ms": 0.7441768840435543,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 658.6443946188341,
+          "cpu_percent_peak": 696.7,
+          "ram_mb_mean": 1009.459360986547,
+          "ram_mb_peak": 1014.40234375,
+          "n_resource_samples": 223,
+          "run": 3
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.1163898200029507,
+          "compile_seconds": null,
+          "total_time_s": 21.54737333199955,
+          "latency_mean_ms": 21.532751991053374,
+          "latency_p95_ms": 22.840805002488196,
+          "fps": 46.409369002528074,
+          "speed_preprocess_ms": 1.4026588809756504,
+          "speed_inference_ms": 19.068982222059276,
+          "speed_postprocess_ms": 0.7676490660196578,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 691.8888372093023,
+          "cpu_percent_peak": 726.2,
+          "ram_mb_mean": 1006.9035065406977,
+          "ram_mb_peak": 1007.41015625,
+          "n_resource_samples": 215,
+          "run": 4
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "default",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.110024681998766,
+          "compile_seconds": null,
+          "total_time_s": 22.57767675099967,
+          "latency_mean_ms": 22.56335954597671,
+          "latency_p95_ms": 24.80399400155875,
+          "fps": 44.291536770085216,
+          "speed_preprocess_ms": 2.3678811319259694,
+          "speed_inference_ms": 19.13113552604773,
+          "speed_postprocess_ms": 0.7656331179532572,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 660.9248888888889,
+          "cpu_percent_peak": 697.0,
+          "ram_mb_mean": 1009.4703993055556,
+          "ram_mb_peak": 1014.4453125,
+          "n_resource_samples": 225,
+          "run": 5
+        }
+      ],
+      "int8_cpu_pcore_only": [
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.511067814000853,
+          "compile_seconds": 0.341615979999915,
+          "total_time_s": 22.302702772001794,
+          "latency_mean_ms": 22.287353666990384,
+          "latency_p95_ms": 23.868280000897357,
+          "fps": 44.837614984286695,
+          "speed_preprocess_ms": 1.4441684169723885,
+          "speed_inference_ms": 19.71548878802423,
+          "speed_postprocess_ms": 0.815280637019896,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 690.5666666666666,
+          "cpu_percent_peak": 717.6,
+          "ram_mb_mean": 1007.381615990991,
+          "ram_mb_peak": 1008.3515625,
+          "n_resource_samples": 222,
+          "run": 1
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.5024083030002657,
+          "compile_seconds": 0.3344236329976411,
+          "total_time_s": 22.353155249998963,
+          "latency_mean_ms": 22.337197584954993,
+          "latency_p95_ms": 23.77935299955425,
+          "fps": 44.73641366580883,
+          "speed_preprocess_ms": 1.4466458760362002,
+          "speed_inference_ms": 19.771769014871097,
+          "speed_postprocess_ms": 0.809609148047457,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 690.7488789237668,
+          "cpu_percent_peak": 717.5,
+          "ram_mb_mean": 1007.6674257286995,
+          "ram_mb_peak": 1008.78125,
+          "n_resource_samples": 223,
+          "run": 2
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.420727929998975,
+          "compile_seconds": 0.322013582001091,
+          "total_time_s": 21.674528879000718,
+          "latency_mean_ms": 21.65993049300232,
+          "latency_p95_ms": 23.331947002589004,
+          "fps": 46.137104321046905,
+          "speed_preprocess_ms": 1.4085273269811296,
+          "speed_inference_ms": 19.180805609059462,
+          "speed_postprocess_ms": 0.7713198289857246,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 691.4166666666666,
+          "cpu_percent_peak": 726.6,
+          "ram_mb_mean": 1008.4731987847222,
+          "ram_mb_peak": 1009.3671875,
+          "n_resource_samples": 216,
+          "run": 3
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.4152430909998657,
+          "compile_seconds": 0.31479625099746045,
+          "total_time_s": 21.748468511999818,
+          "latency_mean_ms": 21.733459759998368,
+          "latency_p95_ms": 23.195486999611603,
+          "fps": 45.980249112632706,
+          "speed_preprocess_ms": 1.4116471399684087,
+          "speed_inference_ms": 19.232968246029486,
+          "speed_postprocess_ms": 0.7820613799267448,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 692.5645161290323,
+          "cpu_percent_peak": 718.1,
+          "ram_mb_mean": 1002.9571572580645,
+          "ram_mb_peak": 1004.1953125,
+          "n_resource_samples": 217,
+          "run": 4
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "pcore_only",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.PCORE_ONLY",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.464064555002551,
+          "compile_seconds": 0.3293224450026173,
+          "total_time_s": 21.361355979999644,
+          "latency_mean_ms": 21.34686773914291,
+          "latency_p95_ms": 22.223142001166707,
+          "fps": 46.81350757584335,
+          "speed_preprocess_ms": 1.398960259019077,
+          "speed_inference_ms": 18.907253578967357,
+          "speed_postprocess_ms": 0.7455873509679805,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 695.2403755868545,
+          "cpu_percent_peak": 727.1,
+          "ram_mb_mean": 1007.2520723298122,
+          "ram_mb_peak": 1008.33984375,
+          "n_resource_samples": 213,
+          "run": 5
+        }
+      ],
+      "int8_cpu_threads_8": [
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.4084071180004685,
+          "compile_seconds": 0.29535175500132027,
+          "total_time_s": 21.607695362999948,
+          "latency_mean_ms": 21.59313248699982,
+          "latency_p95_ms": 23.05026099929819,
+          "fps": 46.279808336818526,
+          "speed_preprocess_ms": 1.403420533060853,
+          "speed_inference_ms": 19.136088602997916,
+          "speed_postprocess_ms": 0.75996246190698,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 690.0777777777777,
+          "cpu_percent_peak": 727.8,
+          "ram_mb_mean": 1006.8215422453703,
+          "ram_mb_peak": 1007.96484375,
+          "n_resource_samples": 216,
+          "run": 1
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.4738455910010089,
+          "compile_seconds": 0.33017357000062475,
+          "total_time_s": 21.77426041199942,
+          "latency_mean_ms": 21.759667961025116,
+          "latency_p95_ms": 23.14727599878097,
+          "fps": 45.92578489825157,
+          "speed_preprocess_ms": 1.4084302630617458,
+          "speed_inference_ms": 19.28411588108429,
+          "speed_postprocess_ms": 0.7702817929603043,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 693.9963133640554,
+          "cpu_percent_peak": 727.0,
+          "ram_mb_mean": 1002.5101166474655,
+          "ram_mb_peak": 1003.48828125,
+          "n_resource_samples": 217,
+          "run": 2
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.3762435399985407,
+          "compile_seconds": 0.30834196300202166,
+          "total_time_s": 22.00482206900051,
+          "latency_mean_ms": 21.989679771006195,
+          "latency_p95_ms": 23.492339998483658,
+          "fps": 45.44458468531581,
+          "speed_preprocess_ms": 1.4263570939838246,
+          "speed_inference_ms": 19.474186697971163,
+          "speed_postprocess_ms": 0.7845104650987196,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 691.1836363636363,
+          "cpu_percent_peak": 717.9,
+          "ram_mb_mean": 1007.1624289772727,
+          "ram_mb_peak": 1007.96484375,
+          "n_resource_samples": 220,
+          "run": 3
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.382042557001114,
+          "compile_seconds": 0.30860353400203167,
+          "total_time_s": 22.679224701998464,
+          "latency_mean_ms": 22.663383395964047,
+          "latency_p95_ms": 24.353682998480508,
+          "fps": 44.09321805043368,
+          "speed_preprocess_ms": 1.4639987060800195,
+          "speed_inference_ms": 20.059213904958597,
+          "speed_postprocess_ms": 0.8253708330776135,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 690.2146017699115,
+          "cpu_percent_peak": 717.4,
+          "ram_mb_mean": 1007.006343335177,
+          "ram_mb_peak": 1008.1640625,
+          "n_resource_samples": 226,
+          "run": 4
+        },
+        {
+          "model": "int8",
+          "device": "CPU",
+          "cores": "threads_8",
+          "frames": 1000,
+          "unique_frames_in_video": 341,
+          "input_shape_to_predict": [
+            640,
+            640,
+            3
+          ],
+          "tensor_shape_model": [
+            1,
+            3,
+            640,
+            640
+          ],
+          "threads": 8,
+          "scheduling_core_type": "SchedulingCoreType.ANY_CORE",
+          "execution_devices": [
+            "CPU"
+          ],
+          "load_seconds": 1.4178650219982956,
+          "compile_seconds": 0.2970525179989636,
+          "total_time_s": 22.05694981399938,
+          "latency_mean_ms": 22.041560824047338,
+          "latency_p95_ms": 23.20558999781497,
+          "fps": 45.33718435380886,
+          "speed_preprocess_ms": 1.4348490420088638,
+          "speed_inference_ms": 19.51446575301452,
+          "speed_postprocess_ms": 0.7865755370949046,
+          "detections": 16122,
+          "conf_mean": 0.5878616719347359,
+          "cpu_percent_mean": 691.3877272727273,
+          "cpu_percent_peak": 718.0,
+          "ram_mb_mean": 1008.2564453125,
+          "ram_mb_peak": 1009.4140625,
+          "n_resource_samples": 220,
+          "run": 5
+        }
+      ]
+    },
+    "medians": {
+      "fp16_cpu_default": {
+        "latency_mean_ms": 56.69015304292407,
+        "latency_p95_ms": 70.8519139989221,
+        "fps": 17.635639382076025,
+        "speed_preprocess_ms": 2.0227600889884343,
+        "speed_inference_ms": 53.662454986009834,
+        "speed_postprocess_ms": 0.7171800310061371,
+        "detections": 14930,
+        "conf_mean": 0.5877936995656237,
+        "cpu_percent_mean": 1555.8319073083778,
+        "cpu_percent_peak": 1715.9,
+        "ram_mb_mean": 1053.8758425245098,
+        "ram_mb_peak": 1056.6796875,
+        "total_time_s": 56.70335950599838,
+        "threads": 24,
+        "load_seconds": 1.0038469549981528,
+        "compile_seconds": null
+      },
+      "fp16_cpu_pcore_only": {
+        "latency_mean_ms": 56.42413855592167,
+        "latency_p95_ms": 59.629948998917826,
+        "fps": 17.717552820921725,
+        "speed_preprocess_ms": 1.5478378500083636,
+        "speed_inference_ms": 53.6465398180444,
+        "speed_postprocess_ms": 0.8959750690482906,
+        "detections": 14930,
+        "conf_mean": 0.5877936995656237,
+        "cpu_percent_mean": 735.1028469750889,
+        "cpu_percent_peak": 776.5,
+        "ram_mb_mean": 1056.23095703125,
+        "ram_mb_peak": 1056.98828125,
+        "total_time_s": 56.441203258000314,
+        "threads": 8,
+        "load_seconds": 1.1358303999986674,
+        "compile_seconds": 0.16916547499931767
+      },
+      "fp16_cpu_threads_8": {
+        "latency_mean_ms": 55.14972171298723,
+        "latency_p95_ms": 57.136635998176644,
+        "fps": 18.12708658053331,
+        "speed_preprocess_ms": 1.517353348001052,
+        "speed_inference_ms": 52.418888281987165,
+        "speed_postprocess_ms": 0.8776259049554938,
+        "detections": 14930,
+        "conf_mean": 0.5877936995656237,
+        "cpu_percent_mean": 736.0034545454546,
+        "cpu_percent_peak": 776.4,
+        "ram_mb_mean": 1056.141592920354,
+        "ram_mb_peak": 1057.3984375,
+        "total_time_s": 55.1660629830003,
+        "threads": 8,
+        "load_seconds": 1.1452951639985258,
+        "compile_seconds": 0.16592652699910104
+      },
+      "int8_cpu_default": {
+        "latency_mean_ms": 22.309930017032457,
+        "latency_p95_ms": 24.314954000146827,
+        "fps": 44.79612163349467,
+        "speed_preprocess_ms": 2.3310576919466257,
+        "speed_inference_ms": 19.068982222059276,
+        "speed_postprocess_ms": 0.7656331179532572,
+        "detections": 16122,
+        "conf_mean": 0.5878616719347359,
+        "cpu_percent_mean": 660.9248888888889,
+        "cpu_percent_peak": 697.0,
+        "ram_mb_mean": 1008.2841237610132,
+        "ram_mb_peak": 1013.4609375,
+        "total_time_s": 22.32336112000121,
+        "threads": 8,
+        "load_seconds": 1.110024681998766,
+        "compile_seconds": null
+      },
+      "int8_cpu_pcore_only": {
+        "latency_mean_ms": 21.733459759998368,
+        "latency_p95_ms": 23.331947002589004,
+        "fps": 45.980249112632706,
+        "speed_preprocess_ms": 1.4116471399684087,
+        "speed_inference_ms": 19.232968246029486,
+        "speed_postprocess_ms": 0.7820613799267448,
+        "detections": 16122,
+        "conf_mean": 0.5878616719347359,
+        "cpu_percent_mean": 691.4166666666666,
+        "cpu_percent_peak": 718.1,
+        "ram_mb_mean": 1007.381615990991,
+        "ram_mb_peak": 1008.3515625,
+        "total_time_s": 21.748468511999818,
+        "threads": 8,
+        "load_seconds": 1.464064555002551,
+        "compile_seconds": 0.3293224450026173
+      },
+      "int8_cpu_threads_8": {
+        "latency_mean_ms": 21.989679771006195,
+        "latency_p95_ms": 23.20558999781497,
+        "fps": 45.44458468531581,
+        "speed_preprocess_ms": 1.4263570939838246,
+        "speed_inference_ms": 19.474186697971163,
+        "speed_postprocess_ms": 0.7845104650987196,
+        "detections": 16122,
+        "conf_mean": 0.5878616719347359,
+        "cpu_percent_mean": 691.1836363636363,
+        "cpu_percent_peak": 718.0,
+        "ram_mb_mean": 1007.006343335177,
+        "ram_mb_peak": 1007.96484375,
+        "total_time_s": 22.00482206900051,
+        "threads": 8,
+        "load_seconds": 1.4084071180004685,
+        "compile_seconds": 0.30834196300202166
+      }
+    }
+  },
+  "video_gpu": {
+    "available": false,
+    "reason": "los dispositivos GPU de OpenVINO no son Intel: {'GPU': 'NVIDIA GeForce RTX 4060 Laptop GPU (dGPU)'}"
+  },
+  "core_winners_by_mean_latency": {
+    "fp16": "threads_8",
+    "int8": "pcore_only"
+  },
+  "e2e": {
+    "cpu_fp16": {
+      "5": {
+        "label": "cpu_fp16",
+        "precision": "FP16",
+        "device": "CPU",
+        "fps_per_drone": 5.0,
+        "seconds": 60.0,
+        "drones": 3,
+        "hub_stats": {
+          "frames_in": 860,
+          "frames_to_vision": 860,
+          "frames_dropped": 0,
+          "frames_expired": 0,
+          "stale_detections": 0,
+          "vision_timeouts": 0,
+          "detections": 860,
+          "states": 594,
+          "commands": 603,
+          "missions": 0,
+          "errors": 0,
+          "skipped_slow_client": 0,
+          "vision_rtt_ms_avg": 53.69,
+          "vision_rtt_ms_p95": 63.17,
+          "clients": {
+            "monitor": 1,
+            "vision": 1,
+            "control": 1
+          }
+        },
+        "unity_summary": {
+          "detections": 859,
+          "command": 593,
+          "mission": 0,
+          "frames_sent": 860,
+          "capture_to_detection_ms_avg": 55.0,
+          "capture_to_detection_ms_p95": 65.4
+        },
+        "frames_received": 860,
+        "frames_to_vision": 860,
+        "frames_dropped": 0,
+        "vision_latency_hub_avg_ms": 53.69,
+        "vision_latency_hub_p95_ms": 63.17,
+        "vision_latency_full_avg_ms": 53.19274418604651,
+        "vision_latency_full_p95_ms": 62.55,
+        "inference_ms_avg": 51.20738372093023,
+        "inference_ms_p95": 60.26,
+        "detection_messages": 860,
+        "capture_to_detection_avg_ms": 55.0,
+        "capture_to_detection_p95_ms": 65.4,
+        "hub_errors": 0,
+        "log_errors": {
+          "hub": 0,
+          "vision": 0,
+          "control": 0,
+          "unity": 0
+        }
+      },
+      "10": {
+        "label": "cpu_fp16",
+        "precision": "FP16",
+        "device": "CPU",
+        "fps_per_drone": 10.0,
+        "seconds": 60.0,
+        "drones": 3,
+        "hub_stats": {
+          "frames_in": 1643,
+          "frames_to_vision": 943,
+          "frames_dropped": 700,
+          "frames_expired": 0,
+          "stale_detections": 0,
+          "vision_timeouts": 0,
+          "detections": 943,
+          "states": 595,
+          "commands": 604,
+          "missions": 0,
+          "errors": 0,
+          "skipped_slow_client": 0,
+          "vision_rtt_ms_avg": 65.78,
+          "vision_rtt_ms_p95": 81.67,
+          "clients": {
+            "monitor": 1,
+            "vision": 1,
+            "control": 1
+          }
+        },
+        "unity_summary": {
+          "detections": 940,
+          "command": 594,
+          "mission": 0,
+          "frames_sent": 1643,
+          "capture_to_detection_ms_avg": 157.1,
+          "capture_to_detection_ms_p95": 179.7
+        },
+        "frames_received": 1643,
+        "frames_to_vision": 943,
+        "frames_dropped": 700,
+        "vision_latency_hub_avg_ms": 65.78,
+        "vision_latency_hub_p95_ms": 81.67,
+        "vision_latency_full_avg_ms": 63.81407211028632,
+        "vision_latency_full_p95_ms": 79.42,
+        "inference_ms_avg": 61.54165429480382,
+        "inference_ms_p95": 76.86,
+        "detection_messages": 943,
+        "capture_to_detection_avg_ms": 157.1,
+        "capture_to_detection_p95_ms": 179.7,
+        "hub_errors": 0,
+        "log_errors": {
+          "hub": 0,
+          "vision": 0,
+          "control": 0,
+          "unity": 0
+        }
+      }
+    },
+    "cpu_int8": {
+      "5": {
+        "label": "cpu_int8",
+        "precision": "INT8",
+        "device": "CPU",
+        "fps_per_drone": 5.0,
+        "seconds": 60.0,
+        "drones": 3,
+        "hub_stats": {
+          "frames_in": 860,
+          "frames_to_vision": 860,
+          "frames_dropped": 0,
+          "frames_expired": 0,
+          "stale_detections": 0,
+          "vision_timeouts": 0,
+          "detections": 860,
+          "states": 594,
+          "commands": 603,
+          "missions": 0,
+          "errors": 0,
+          "skipped_slow_client": 0,
+          "vision_rtt_ms_avg": 17.86,
+          "vision_rtt_ms_p95": 21.23,
+          "clients": {
+            "monitor": 1,
+            "vision": 1,
+            "control": 1
+          }
+        },
+        "unity_summary": {
+          "detections": 860,
+          "command": 593,
+          "mission": 0,
+          "frames_sent": 860,
+          "capture_to_detection_ms_avg": 19.3,
+          "capture_to_detection_ms_p95": 22.8
+        },
+        "frames_received": 860,
+        "frames_to_vision": 860,
+        "frames_dropped": 0,
+        "vision_latency_hub_avg_ms": 17.86,
+        "vision_latency_hub_p95_ms": 21.23,
+        "vision_latency_full_avg_ms": 17.938325581395347,
+        "vision_latency_full_p95_ms": 21.19,
+        "inference_ms_avg": 16.212802325581396,
+        "inference_ms_p95": 19.28,
+        "detection_messages": 860,
+        "capture_to_detection_avg_ms": 19.3,
+        "capture_to_detection_p95_ms": 22.8,
+        "hub_errors": 0,
+        "log_errors": {
+          "hub": 0,
+          "vision": 0,
+          "control": 0,
+          "unity": 0
+        }
+      },
+      "10": {
+        "label": "cpu_int8",
+        "precision": "INT8",
+        "device": "CPU",
+        "fps_per_drone": 10.0,
+        "seconds": 60.0,
+        "drones": 3,
+        "hub_stats": {
+          "frames_in": 1646,
+          "frames_to_vision": 1646,
+          "frames_dropped": 0,
+          "frames_expired": 0,
+          "stale_detections": 0,
+          "vision_timeouts": 0,
+          "detections": 1646,
+          "states": 595,
+          "commands": 604,
+          "missions": 0,
+          "errors": 0,
+          "skipped_slow_client": 0,
+          "vision_rtt_ms_avg": 18.9,
+          "vision_rtt_ms_p95": 20.05,
+          "clients": {
+            "monitor": 1,
+            "vision": 1,
+            "control": 1
+          }
+        },
+        "unity_summary": {
+          "detections": 1646,
+          "command": 594,
+          "mission": 0,
+          "frames_sent": 1646,
+          "capture_to_detection_ms_avg": 20.5,
+          "capture_to_detection_ms_p95": 21.8
+        },
+        "frames_received": 1646,
+        "frames_to_vision": 1646,
+        "frames_dropped": 0,
+        "vision_latency_hub_avg_ms": 18.9,
+        "vision_latency_hub_p95_ms": 20.05,
+        "vision_latency_full_avg_ms": 18.96942284325638,
+        "vision_latency_full_p95_ms": 20.16,
+        "inference_ms_avg": 16.916682867557714,
+        "inference_ms_p95": 17.91,
+        "detection_messages": 1646,
+        "capture_to_detection_avg_ms": 20.5,
+        "capture_to_detection_p95_ms": 21.8,
+        "hub_errors": 0,
+        "log_errors": {
+          "hub": 0,
+          "vision": 0,
+          "control": 0,
+          "unity": 0
+        }
+      }
+    },
+    "gpu_fp16": {
+      "5": null,
+      "10": null
+    },
+    "gpu_int8": {
+      "5": null,
+      "10": null
+    }
+  },
+  "e2e_fp16_reported_before": {
+    "5": {
+      "frames_received": 913,
+      "frames_to_vision": 785,
+      "frames_dropped": 128,
+      "vision_latency_hub_avg_ms": 85.9,
+      "vision_latency_hub_p95_ms": 102.8,
+      "inference_ms_avg": 79.7,
+      "inference_ms_p95": 95.1,
+      "capture_to_detection_avg_ms": 259.7,
+      "capture_to_detection_p95_ms": 299.2
+    },
+    "10": {
+      "frames_received": 1689,
+      "frames_to_vision": 719,
+      "frames_dropped": 967,
+      "vision_latency_hub_avg_ms": 90.9,
+      "vision_latency_hub_p95_ms": 123.6,
+      "inference_ms_avg": 86.3,
+      "inference_ms_p95": 113.0,
+      "capture_to_detection_avg_ms": 188.8,
+      "capture_to_detection_p95_ms": 223.4
+    }
+  },
+  "chart_columns": [
+    "cpu_fp16",
+    "cpu_int8"
+  ]
+}
