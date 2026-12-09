@@ -8,9 +8,11 @@
 //     (tecla H para ocultarlo).
 //
 // Si ya hay algún HubDrone puesto a mano, no hace nada con los drones: manda lo manual.
-// La dirección del hub es ws://localhost:8766. Para cambiarla sin abrir la escena:
-// variable de entorno HUB_URL o argumento -hubUrl ws://IP:8766. Con HUB_AUTO=0 no se
-// conecta nada.
+// La dirección del hub y la escala salen de Resources/HubConfig.json (en esta carpeta):
+//   {"url": "ws://localhost:8766", "unitsPerMeter": 159}
+// unitsPerMeter = unidades de la escena por metro (el protocolo va en metros). También se
+// pueden cambiar sin tocar archivos: HUB_URL / -hubUrl y HUB_UNITS_PER_METER /
+// -hubUnitsPerMeter. Con HUB_AUTO=0 no se conecta nada.
 //
 // DroneManager y CameraSwitcher se buscan por nombre (reflexión) para no depender de su
 // código: si cambian de nombre, aquí solo sale una advertencia, no un error de compilación.
@@ -80,13 +82,18 @@ namespace TokensDrones.Hub
                 var go = new GameObject("Hub (auto)");
                 go.SetActive(false);                // que tome la url antes de conectarse (OnEnable)
                 var hub = go.AddComponent<HubClient>();
-                hub.url = HubUrl(hub.url);
+                var cfg = LoadConfig();
+                hub.url = Setting("-hubUrl", "HUB_URL", string.IsNullOrEmpty(cfg.url) ? hub.url : cfg.url);
+                var units = Setting("-hubUnitsPerMeter", "HUB_UNITS_PER_METER", null);
+                hub.unitsPerMeter = float.TryParse(units, System.Globalization.NumberStyles.Float,
+                                                   System.Globalization.CultureInfo.InvariantCulture, out var u) && u > 0f
+                    ? u : (cfg.unitsPerMeter > 0f ? cfg.unitsPerMeter : 1f);
                 go.AddComponent<HubCameraOverlay>();
                 go.SetActive(true);
             }
 
             Debug.Log($"[Hub] Listo: {HubDrone.All.Count} dron(es), {HubCamera.All.Count} cámara(s), " +
-                      $"hub {HubClient.Instance?.url}");
+                      $"hub {HubClient.Instance?.url}, {HubClient.Units} unidades por metro");
         }
 
         static Camera CameraFor(Transform drone, int index, Camera[] cameras)
@@ -100,13 +107,33 @@ namespace TokensDrones.Hub
             return drone.GetComponentInChildren<Camera>(true);
         }
 
-        static string HubUrl(string fallback)
+        [Serializable]
+        class HubConfig
+        {
+            public string url;
+            public float unitsPerMeter;
+        }
+
+        static HubConfig LoadConfig()
+        {
+            var text = Resources.Load<TextAsset>("HubConfig");
+            if (text == null) return new HubConfig();
+            try { return JsonUtility.FromJson<HubConfig>(text.text) ?? new HubConfig(); }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Hub] HubConfig.json no se pudo leer ({e.Message}); uso los valores por defecto.");
+                return new HubConfig();
+            }
+        }
+
+        // Argumento de línea de comandos > variable de entorno > valor de HubConfig.json
+        static string Setting(string arg, string env, string fallback)
         {
             var args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
-                if (args[i] == "-hubUrl") return args[i + 1];
-            var env = Environment.GetEnvironmentVariable("HUB_URL");
-            return string.IsNullOrEmpty(env) ? fallback : env;
+                if (args[i] == arg) return args[i + 1];
+            var value = Environment.GetEnvironmentVariable(env);
+            return string.IsNullOrEmpty(value) ? fallback : value;
         }
 
         // Busca un MonoBehaviour por nombre de clase y lee un campo público que sea un arreglo.

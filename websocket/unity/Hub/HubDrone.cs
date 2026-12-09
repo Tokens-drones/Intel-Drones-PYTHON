@@ -9,6 +9,8 @@
 //     pasa a manual y se queda así hasta manualHoldSeconds después del último movimiento.
 //     También se puede forzar con forceManual.
 //
+// Velocidades, maxSpeed y acceleration van en metros (m/s, m/s²), como el protocolo; para
+// mover el transform se multiplican por HubClient.unitsPerMeter.
 // Mueve el transform directamente, igual que DroneManager. Si el dron tiene Rigidbody,
 // márquenlo como Kinematic.
 using System.Collections.Generic;
@@ -46,11 +48,11 @@ namespace TokensDrones.Hub
         /// <summary>En manual control no mueve el dron. Se reporta como mode "manual".</summary>
         public bool manual => forceManual || Time.time - _lastExternalMove < manualHoldSeconds;
 
-        /// <summary>Velocidad real del dron, se mueva solo o con el teclado (la que va en "state").</summary>
+        /// <summary>Velocidad real del dron en m/s, se mueva solo o con el teclado (la que va en "state").</summary>
         public Vector3 Velocity { get; private set; }
 
         Vector3 _commanded;
-        Vector3 _ownVelocity;                       // la que aplica este script
+        Vector3 _ownVelocity;                       // la que aplica este script, m/s
         float _lastCommandTime = float.NegativeInfinity;
         float _lastExternalMove = float.NegativeInfinity;
         bool _wasManual;
@@ -108,7 +110,7 @@ namespace TokensDrones.Hub
                 var target = Time.time - _lastCommandTime <= commandTimeout ? _commanded : Vector3.zero;
                 target = Vector3.ClampMagnitude(target, maxSpeed);
                 _ownVelocity = Vector3.MoveTowards(_ownVelocity, target, acceleration * Time.deltaTime);
-                transform.position += _ownVelocity * Time.deltaTime;
+                transform.position += _ownVelocity * (HubClient.Units * Time.deltaTime);
 
                 var flat = new Vector3(_ownVelocity.x, 0f, _ownVelocity.z);
                 if (faceVelocity && flat.sqrMagnitude > 0.04f)
@@ -122,7 +124,7 @@ namespace TokensDrones.Hub
             // Velocidad medida: incluye lo que movió este script y lo que movió el teclado
             if (Time.deltaTime > 0f)
             {
-                var measured = (_posAfterMine - _posPrevFrame) / Time.deltaTime;
+                var measured = (_posAfterMine - _posPrevFrame) / (HubClient.Units * Time.deltaTime);
                 Velocity = Vector3.Lerp(Velocity, measured, 0.5f);
             }
             _posPrevFrame = _posAfterMine;

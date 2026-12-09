@@ -128,7 +128,7 @@ namespace TokensDrones.Hub
                 width = width,
                 height = height,
                 ts = HubClient.NowMs(),
-                cam_pos = new[] { _pos.x, _pos.y, _pos.z },
+                cam_pos = new[] { _pos.x / HubClient.Units, _pos.y / HubClient.Units, _pos.z / HubClient.Units },
                 cam_rot = new[] { _rot.x, _rot.y, _rot.z, _rot.w },
                 fov = _fov,
             }, jpeg);
