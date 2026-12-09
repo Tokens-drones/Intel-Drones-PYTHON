@@ -1,3 +1,5 @@
+# OBSOLETO: este archivo llama a `detect_target_person`, un método que no existe en
+# VisionDetector, y no usa el protocolo del hub. Usa `websocket/vision_node.py`.
 import asyncio
 import json
 import cv2
