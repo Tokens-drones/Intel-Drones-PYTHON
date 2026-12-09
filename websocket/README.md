@@ -36,9 +36,8 @@ state │    │ command            │   HUB   │      detections     │
 | Nodo de visión conectado al hub (`vision_node.py`) | Implementado y probado de punta a punta con el modelo real (YOLO26s OpenVINO FP16, CPU) y frames de un video con personas (`fake_unity --video`): detecciones llegan al hub, al control y al monitor; ~80 ms de inferencia por frame con hub + control + Unity falso corriendo en la misma máquina |
 | Validación estricta: números finitos, rangos de detección, versión del protocolo, 4 MiB por mensaje, un solo control | Implementado y probado |
 | Pruebas automáticas (84) | Implementado |
-| Cliente C# para Unity (`unity/Hub/`), se conecta solo a la escena | Implementado; probado en Unity 6000.3 con copias de `DroneManager` y `CameraSwitcher`, contra el hub y el control real |
+| Cliente C# para Unity (`unity/Hub/`), se conecta solo a la escena | Implementado; probado con la escena real del parque (Unity 6000.6), YOLO real y el control real: un dron confirmó a una persona y los tres convergieron |
 | Control central conectado al hub | Hecho en `control_central/control_node.py` |
-| Probar en la escena real de Unity (6000.6) | **Pendiente** |
 
 ## Cómo ejecutarlo
 
@@ -96,7 +95,8 @@ monitor porque solo van a visión.
 Los scripts están en `unity/Hub/` (C#, sin paquetes extra; usan `ClientWebSocket` de .NET).
 **No hay que tocar la escena ni los scripts de Unity que ya existen:**
 
-1. Copiar la carpeta `unity/Hub/` a `Assets/Hub/` del proyecto de Unity.
+1. Copiar la carpeta `unity/Hub/` (con su subcarpeta `Resources/`) a `Assets/Hub/` del
+   proyecto de Unity.
 2. Arrancar el hub (`python server.py`) y darle Play.
 
 Al darle Play, `HubAutoSetup` busca el `DroneManager` y el `CameraSwitcher` de la escena:
@@ -113,8 +113,14 @@ En la consola debe salir `[Hub] Listo: 3 dron(es), 3 cámara(s)` y `[Hub] Conect
   a `auto` 2 s después de soltar las teclas.
 - **Sin órdenes:** si un dron en `auto` pasa 0.5 s sin `command`, frena y se queda flotando.
 - **H** oculta o muestra la vista de las cámaras con las cajas de YOLO.
-- Otra dirección del hub: variable de entorno `HUB_URL` o argumento `-hubUrl ws://IP:8766`.
-  Con `HUB_AUTO=0` no se conecta nada.
+- **Escala:** el protocolo va en metros, pero la escena del parque está en otra escala
+  (una persona mide ~278 unidades, así que hay ~159 unidades por metro). `HubClient`
+  convierte al mandar (`pos`, `vel`, `cam_pos`) y al recibir (`command`). El valor está en
+  `Resources/HubConfig.json`, junto con la dirección del hub:
+  `{"url": "ws://localhost:8766", "unitsPerMeter": 159}`. Si se reescala la escena, hay
+  que cambiarlo ahí.
+- Sin tocar archivos: `HUB_URL` / `-hubUrl ws://IP:8766` y `HUB_UNITS_PER_METER` /
+  `-hubUnitsPerMeter 159`. Con `HUB_AUTO=0` no se conecta nada.
 
 Si se prefiere armarlo a mano, basta con poner un `HubDrone` en cualquier dron: entonces
 `HubAutoSetup` respeta los que haya y solo completa cámaras y `HubClient`.
@@ -320,8 +326,12 @@ websocket/
 
 Lo que falta para correr todo junto:
 
-- [ ] **Unity:** copiar `unity/Hub/` a `Assets/Hub/` en el proyecto real y probar la
-  escena completa (está probado en Unity 6000.3; el proyecto usa 6000.6).
+- [ ] **Unity (Valeria):** copiar `unity/Hub/` (con `Resources/`) a `Assets/Hub/` del proyecto.
+- [ ] **Precisión de la ubicación (Valeria y Jazmín):** en la prueba con la escena real el
+  punto confirmado quedó a ~7 m de la persona. El suelo no es plano (de −5 a +6.6 m) y
+  las cámaras miran casi al frente con fov 25°, así que un error pequeño de altura del
+  suelo se vuelve un error grande de distancia. Ayudaría inclinar más las cámaras hacia
+  abajo y que control conozca la altura del suelo (o que el terreno tenga collider).
 - [x] **Visión (Santiago):** `vision_node.py` ya reemplaza a `nodo_vision/vision_server.py`
   (que llama a `detect_target_person`, un método que no existe; quedó marcado como obsoleto,
   se puede borrar) y está probado con el modelo real.

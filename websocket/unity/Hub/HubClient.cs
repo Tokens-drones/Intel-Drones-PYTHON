@@ -27,6 +27,9 @@ namespace TokensDrones.Hub
         [Tooltip("ws://<IP de la computadora del hub>:8766")]
         public string url = "ws://localhost:8766";
         public string clientName = "unity";
+        [Tooltip("Unidades de la escena por metro. El protocolo va en metros: posiciones y " +
+                 "velocidades se dividen entre esto al mandar y las órdenes se multiplican al recibir.")]
+        public float unitsPerMeter = 1f;
         [Tooltip("Veces por segundo que se manda el estado de los drones")]
         public float stateHz = 10f;
         public float reconnectSeconds = 2f;
@@ -147,8 +150,8 @@ namespace TokensDrones.Hub
                     _warnedDuplicateIds = true;
                     continue;
                 }
-                var p = d.transform.position;
-                var v = d.Velocity;
+                var p = d.transform.position / Units;      // protocolo en metros
+                var v = d.Velocity;                         // HubDrone ya la da en m/s
                 if (!IsFinite(p) || !IsFinite(v)) continue;     // el hub no acepta NaN
                 list.Add(new DroneStateMsg
                 {
@@ -167,6 +170,11 @@ namespace TokensDrones.Hub
               float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));
 
         public static double NowMs() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        /// <summary>Unidades de la escena por metro (1 si no hay HubClient o el valor no sirve).</summary>
+        public static float Units =>
+            Instance != null && Instance.unitsPerMeter > 0f && !float.IsInfinity(Instance.unitsPerMeter)
+                ? Instance.unitsPerMeter : 1f;
 
         // ------------------------------------------------------------ recibir (hilo principal)
 
