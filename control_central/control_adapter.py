@@ -22,9 +22,10 @@ class ControlAdapter:
     """
 
     def __init__(self, width=90.0, depth=60.0, origin=(0.0, 0.0), state_timeout_s=1.0,
-                clock=time.monotonic, vision=None, obstacles=None):
+                clock=time.monotonic, vision=None, obstacles=None, polygon=None):
         self.width, self.depth, self.origin = width, depth, tuple(origin)
         self.obstacles = list(obstacles or [])
+        self.polygon = [tuple(p) for p in polygon] if polygon else None
         self.state_timeout_s, self.clock = state_timeout_s, clock
         self.vision = vision if vision is not None else HubVision(clock=clock)
         self.model = None
@@ -41,7 +42,7 @@ class ControlAdapter:
         self.index = {uid: i for i, uid in enumerate(self.unity_ids)}
         self.model = SwarmModel({"n_drones": len(ids), "width": self.width, "depth": self.depth,
                             "origin": self.origin, "live": True,
-                            "obstacles": self.obstacles})
+                            "obstacles": self.obstacles, "polygon": self.polygon})
         self.model.sim_setup()
         self.model.vision = self.vision
         log.info("modelo creado con %d drones (ids de Unity %s)", len(ids), self.unity_ids)

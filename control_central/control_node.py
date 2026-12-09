@@ -23,6 +23,7 @@ import protocol as P                                    # noqa: E402
 from client import HubClient                            # noqa: E402
 
 from control_adapter import ControlAdapter              # noqa: E402
+from coverage import load_polygon                       # noqa: E402
 from coverage_report import format_gaps                 # noqa: E402
 from obstacles import load_obstacles                    # noqa: E402
 
@@ -112,12 +113,15 @@ def main():
     ap.add_argument("--origin-x", type=float, default=0.0)
     ap.add_argument("--origin-z", type=float, default=0.0)
     ap.add_argument("--obstacles", help='JSON con los obstáculos: [{"center": [x, y, z], "size": [sx, sy, sz]}, ...]')
+    ap.add_argument("--polygon", help="JSON con el terreno, [[x, z], ...] en metros (o lo que exporta Unity): "
+                                      "los carriles se recortan a su envolvente convexa; ignora --width/--depth/--origin-*")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     try:
         asyncio.run(run(args.url, hz=args.hz, width=args.width, depth=args.depth,
                         origin=(args.origin_x, args.origin_z),
-                        obstacles=load_obstacles(args.obstacles) if args.obstacles else None))
+                        obstacles=load_obstacles(args.obstacles) if args.obstacles else None,
+                        polygon=load_polygon(args.polygon) if args.polygon else None))
     except KeyboardInterrupt:
         pass
 

@@ -43,7 +43,7 @@ namespace TokensDrones.Hub
         [Tooltip("Segundos sin órdenes de control antes de frenar (el protocolo pide 0.5)")]
         public float commandTimeout = 0.5f;
         [Tooltip("Gira el dron hacia donde avanza (solo en el plano horizontal)")]
-        public bool faceVelocity = false;
+        public bool faceVelocity = true;
 
         /// <summary>En manual control no mueve el dron. Se reporta como mode "manual".</summary>
         public bool manual => forceManual || Time.time - _lastExternalMove < manualHoldSeconds;

@@ -16,7 +16,7 @@ from sim_physics import integrate
 
 
 class SwarmModel(ap.Model):
-    """Parámetros: n_drones, width, depth y opcionales origin=(x, z), targets, manual_ids,
+    """Parámetros: n_drones, width, depth y opcionales origin=(x, z), polygon=[(x, z), ...] (terreno no rectangular), targets, manual_ids,
     obstacles (lista de {"center", "size"}: los drones los rodean con A* 3D).
     live=True: las posiciones las entrega Unity (no hay física propia ni historial);
     el ciclo de los agentes se ejecuta con run_agents()."""
@@ -40,11 +40,13 @@ class SwarmModel(ap.Model):
 
         origin = tuple(self.p.get("origin", (0.0, 0.0)))
         self.agents = ap.AgentList(self, self.p.n_drones, DroneAgent)
-        plans = plan_coverage(self.p.n_drones, self.p.width, self.p.depth, self.cfg, origin)
+        polygon = self.p.get("polygon")
+        plans = plan_coverage(self.p.n_drones, self.p.width, self.p.depth, self.cfg, origin, polygon)
         manual = set(self.p.get("manual_ids", []))
         for i, agent in enumerate(self.agents):
             start = plans[i][0].copy()
-            start[2] = origin[1]
+            if polygon is None:
+                start[2] = origin[1]
             agent.state = DroneState(id=i, pos=start, waypoints=plans[i],
                                      mode="MANUAL" if i in manual else "SEARCH")
 
