@@ -71,3 +71,14 @@ def test_adapter_flies_the_polygon_plan():
     hull = convex_hull(TRIANGLE)
     for agent in ad.model.agents:
         assert all(_inside(hull, w[0], w[2]) for w in agent.state.waypoints)
+
+
+def test_adapter_logs_which_area_it_flies(caplog):
+    import logging
+    with caplog.at_level(logging.INFO, logger="control.adapter"):
+        ad = ControlAdapter(polygon=TRIANGLE)
+        ad.on_state({"drones": [{"id": i, "pos": [0, 10, 0], "mode": "auto"} for i in range(3)]})
+        ControlAdapter(width=120, depth=90, origin=(-90, -70)).on_state(
+            {"drones": [{"id": i, "pos": [0, 10, 0], "mode": "auto"} for i in range(3)]})
+    texts = " | ".join(r.getMessage() for r in caplog.records)
+    assert "polígono de 3 puntos" in texts and "rectángulo 120 x 90 m desde x=-90, z=-70" in texts

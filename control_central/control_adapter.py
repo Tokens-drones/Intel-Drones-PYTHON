@@ -46,6 +46,16 @@ class ControlAdapter:
         self.model.sim_setup()
         self.model.vision = self.vision
         log.info("modelo creado con %d drones (ids de Unity %s)", len(ids), self.unity_ids)
+        log.info("área de búsqueda: %s", self.describe_area())
+
+    def describe_area(self):
+        """Texto para el log: qué terreno se está recorriendo (polígono o rectángulo)."""
+        if self.polygon:
+            xs, zs = [p[0] for p in self.polygon], [p[1] for p in self.polygon]
+            return (f"polígono de {len(self.polygon)} puntos, x {min(xs):.1f}..{max(xs):.1f} m, "
+                    f"z {min(zs):.1f}..{max(zs):.1f} m")
+        return (f"rectángulo {self.width:g} x {self.depth:g} m desde x={self.origin[0]:g}, "
+                f"z={self.origin[1]:g}")
 
     def _warn_once(self, key, text, *args):
         if key not in self._warned:
