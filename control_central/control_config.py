@@ -37,4 +37,6 @@ class ControlConfig:
     nav_search_margin: float = 30.0 # m, cuánto se aleja A* del rectángulo inicio-destino para rodear
     nav_reach_tol: float = 1.5      # m, para dar por alcanzado un punto intermedio de la ruta
     nav_replan_dist: float = 1.5    # m, el destino se movió tanto: planear de nuevo
+    repair_lanes: bool = True       # waypoint inalcanzable de SEARCH: acortar el carril en vez de saltarlo
+    lane_repair_step: float = 2.0   # m entre los puntos que se prueban al acortar un carril
     nav_deviate_dist: float = 4.0   # m, el dron se salió tanto de la ruta: planear de nuevo

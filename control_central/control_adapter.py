@@ -128,3 +128,9 @@ class ControlAdapter:
         if self.model is None:
             return {}
         return {self.unity_ids[i]: a.state.mode for i, a in enumerate(self.model.agents)}
+
+    def coverage_gaps(self):
+        """Waypoints de SEARCH que se saltaron por inalcanzables, por id de Unity."""
+        if self.model is None:
+            return {}
+        return {self.unity_ids[i]: g for i, g in self.model.coverage_gaps().items()}

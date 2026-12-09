@@ -1,8 +1,14 @@
+import logging
+
 import numpy as np
 from control_config import ControlConfig
 from separation import separation_vector
 from navigation import toward, clamp, reached
 from goals import goal_for
+from lane_repair import shorten_lane
+
+
+log = logging.getLogger("control.coverage")
 
 
 class SwarmController:
@@ -16,6 +22,27 @@ class SwarmController:
         ):
             drone.wp_i += 1
 
+    def _skip_waypoint(self, drone):
+        """Waypoint de SEARCH inalcanzable. Primero se intenta acortar su carril hasta el punto
+        alcanzable más cercano (se cubre todo menos lo que está dentro del obstáculo); si el carril
+        entero está bloqueado, se salta. En los dos casos queda constancia: esa parte del área
+        queda sin revisar."""
+        if drone.wp_i < len(drone.waypoints) and self.cfg.repair_lanes and self.navigator is not None:
+            repaired = shorten_lane(self.navigator, drone, drone.wp_i, self.cfg.lane_repair_step)
+            if repaired is not None:
+                point, metres = repaired
+                drone.adjusted.append((drone.wp_i, metres))
+                log.warning("dron %s: waypoint %d/%d inalcanzable; se acorta el carril %.1f m (esa parte queda sin cubrir)",
+                            drone.id, drone.wp_i + 1, len(drone.waypoints), metres)
+                drone.waypoints[drone.wp_i] = point
+                return
+        if drone.wp_i < len(drone.waypoints):
+            drone.skipped.append(drone.wp_i)
+            p = drone.waypoints[drone.wp_i]
+            log.warning("dron %s: waypoint %d/%d (%.1f, %.1f, %.1f) inalcanzable; se salta y esa zona queda sin cubrir",
+                        drone.id, drone.wp_i + 1, len(drone.waypoints), p[0], p[1], p[2])
+        drone.wp_i += 1
+
     def _aim(self, drone, goal):
         """(punto al que apuntar, ¿es el final?). aim None = no hay a dónde ir."""
         if goal is None:
@@ -25,7 +52,7 @@ class SwarmController:
         route = self.navigator.next_point(drone, goal)
         if route is None:
             if drone.mode == "SEARCH":
-                drone.wp_i += 1              # waypoint inalcanzable (dentro de un obstáculo): se salta
+                self._skip_waypoint(drone)   # inalcanzable (dentro de un obstáculo, o sin ruta)
             return None, True
         return route
 
