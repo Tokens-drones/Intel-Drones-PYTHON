@@ -11,9 +11,9 @@ Sistema multiagente descentralizado para búsqueda y rescate autónomo mediante 
 | Gemelo digital fotorealista en Unity | Valeria Castellanos, Abraham Olivas | **Pendiente de integrar** (no está en este repo todavía) |
 | Control manual del dron (joystick o teclado) | Unity | **Pendiente**; el control central ya respeta el modo `manual` y no manda órdenes a ese dron |
 | Swarm de 3 drones: separación, división del espacio, navegación 3D con A\* | Jazmín | **Implementado y probado en simulación** (`control_central/`) y conectado al hub (`control_node.py`, probado con el Unity falso); falta probarlo con Unity real |
-| Detección con YOLO + OpenVINO (caja, clase, confianza) | Santiago | Detector y benchmark en `nodo_vision/`; conexión al hub en `websocket/vision_node.py` (probada solo con detector falso) |
+| Detección con YOLO + OpenVINO (caja, clase, confianza) | Santiago | Detector (**INT8 en CPU por defecto**, FP16 opcional) y benchmark en `nodo_vision/`; conexión al hub en `websocket/vision_node.py`, probada de punta a punta con el modelo real y video |
 | Si la confianza es baja, el dron revisa el objeto | Jazmín | **Implementado y probado en simulación** (modos `VERIFY` y `CONVERGE`, descarte de señuelos) |
-| Métricas PyTorch vs OpenVINO con `benchmark_app`, ~1000 inferencias, tabla comparativa | Santiago | Hay benchmark con Ultralytics (300 frames × 5 corridas, hardware indicado) en `nodo_vision/benchmarks/results/RESULTADOS.md`; **falta** correr `benchmark_app` y llegar a ~1000 inferencias |
+| Métricas OpenVINO FP16 vs INT8 con `benchmark_app`, ~1000 inferencias, tabla comparativa | Santiago | **Hecho**: `benchmark_app` con 1000 inferencias y benchmark de video (1000 frames × 5 corridas, entrada letterbox 640×640) en `nodo_vision/benchmarks/results/RESULTADOS_FP16_vs_INT8.md`; INT8 es hasta 2.7× más rápido que FP16 en `benchmark_app` y 2.45× en video. La iGPU Intel quedó N/D (falta el runtime OpenCL; por ahora no se usará). La comparación anterior con PyTorch/FP32 sigue en `RESULTADOS.md` |
 | Comunicación WebSocket Unity ↔ visión ↔ control | Ricardo Becerra, Abraham Olivas | Hub, protocolo, simuladores y monitor web **implementados y probados** (`websocket/`); falta el cliente C# de Unity |
 | Documentar avances en GitHub con tags en los commits | Todos | En curso (`modulo/tipo: mensaje`) |
 
@@ -32,12 +32,12 @@ Intel-Drones-CV/
 │   ├── control_node.py         # Proceso que se conecta al hub WebSocket
 │   └── tests/                  # 123 pruebas
 ├── nodo_vision/                # Módulo de visión computacional (YOLO + OpenVINO)
-│   ├── config.py               # Parámetros del modelo, dispositivo y umbral de confianza
+│   ├── config.py               # Precisión (INT8 por defecto), dispositivo, núcleos de CPU y umbral de confianza
 │   ├── detector.py             # Clase VisionDetector (inferencia OpenVINO)
-│   ├── export_openvino.py      # Script único para exportar y cuantizar el modelo
+│   ├── export_openvino.py      # Exporta el modelo: FP16 o INT8 (calibración con coco128)
 │   ├── requirements.txt        # Dependencias de Python para el nodo de visión
 │   ├── vision_server.py        # Cliente WebSocket base (el nodo conectado al hub es websocket/vision_node.py)
-│   └── benchmarks/             # PyTorch vs OpenVINO FP32/FP16/INT8 (resultados en results/RESULTADOS.md)
+│   └── benchmarks/             # FP16 vs INT8 (results/RESULTADOS_FP16_vs_INT8.md); comparación anterior en results/RESULTADOS.md
 ├── websocket/                  # Hub WebSocket: protocolo, servidor, clientes y simuladores (ver websocket/README.md)
 ├── .gitignore                  # Excluye pesos pesados (*.pt, *_openvino_model/)
 └── README.md
@@ -147,9 +147,11 @@ Para ver los drones en vivo hay un monitor web (`websocket/monitor.html`); cómo
 2. **Exportar el modelo a OpenVINO (ejecutar una sola vez):**
    Asegúrate de tener el archivo de pesos base (ej. `yolo26s.pt` o `best.pt`) configurado en `config.py` y ejecuta:
    ```bash
-   python export_openvino.py
+   python export_openvino.py FP16 INT8
    ```
-   Esto generará localmente la carpeta `yolo26s_openvino_model/` con la cuantización configurada (`FP16` por defecto). *Nota: Esta carpeta está ignorada en Git para mantener ligero el repositorio.*
+   Genera localmente `yolo26s_openvino_model/` (FP16) y `yolo26s_int8_openvino_model/` (INT8, calibrado con `coco128`, que Ultralytics descarga solo, ~7 MB). El modelo del proyecto es **INT8 en CPU** (`MODEL_PRECISION` en `config.py`; también `VISION_MODEL_PRECISION=FP16`). *Estas carpetas están ignoradas en Git.*
+
+   **Windows:** corre los scripts con UTF-8 activado: `$env:PYTHONUTF8=1` (PowerShell) o `python -X utf8 script.py`. Más detalles en `nodo_vision/README.md`.
 
 ---
 

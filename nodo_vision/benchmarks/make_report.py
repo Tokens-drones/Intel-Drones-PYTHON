@@ -73,16 +73,17 @@ def make_charts(out_dir: Path, medians: dict, disk: dict, names: list, n_runs: i
 
 def main() -> None:
     run_dir = RESULTS_DIR
-    data = json.loads((run_dir / "results.json").read_text())
+    data = json.loads((run_dir / "results.json").read_text(encoding="utf-8"))
     names = list(data["medians"].keys())
     med = data["medians"]
     disk = data["disk"]
     hw = data["hardware"]
     ver = data["versions"]
     cond = data["conditions"]
-    val = {n: json.loads((BENCH_DIR / "runs" / f"coco_val_{VAL_KEYS[n]}.json").read_text()) for n in names}
+    val = {n: json.loads((BENCH_DIR / "runs" / f"coco_val_{VAL_KEYS[n]}.json").read_text(encoding="utf-8")) for n in names}
     data["coco_val"] = val
-    (RESULTS_DIR / "results.json").write_text(json.dumps(data, indent=2))
+    (RESULTS_DIR / "results.json").write_text(
+        json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
     make_charts(run_dir, med, disk, names, cond["repeats"], cond["frames"])
     shutil.copy(BENCH_DIR / "runs" / "coco_val" / "openvino_fp16" / "BoxPR_curve.png",
@@ -195,7 +196,7 @@ def main() -> None:
     L.append("")
     L.append("![chart](benchmark_chart.png)\n")
 
-    (run_dir / "RESULTADOS.md").write_text("\n".join(L))
+    (run_dir / "RESULTADOS.md").write_text("\n".join(L), encoding="utf-8")
 
 
 if __name__ == "__main__":
